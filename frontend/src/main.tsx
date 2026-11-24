@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import { Analytics } from "@vercel/analytics/react";
 import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import { AuthProvider, RequireRole } from "./lib/auth";
 import { Layout } from "./components/Layout";
@@ -78,5 +79,6 @@ createRoot(document.getElementById("root")!).render(
         </Route>
       </Routes>
     </AuthProvider>
+    <Analytics mode={import.meta.env.PROD ? "production" : "development"} />
   </BrowserRouter>,
 );

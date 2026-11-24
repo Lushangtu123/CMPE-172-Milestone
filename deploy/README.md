@@ -55,4 +55,6 @@ Set the build environment variable `BACKEND_URL` to the HTTPS origin of the heal
 
 The generated routes proxy `/api/*`, `/login` and `/logout` to Spring Boot. The browser sees same-origin requests, so session cookies work without cross-site cookies or permissive CORS. Session/API responses use `private, no-store`. Static assets are cached by their content hash, and other paths fall back to the SPA entry point. No RDS credentials or Gemini keys are bundled into JavaScript.
 
+Vercel Web Analytics is mounted once at the React application root. Enable Web Analytics in the Vercel project's Analytics tab, then deploy and visit the site to collect page views, including client-side navigation. Local Vite development uses the analytics development mode. No custom events are configured.
+
 Before sharing a link, verify HTTPS login, customer/provider role checks, one booking and cancellation, saved chat history, and the explicit AI confirmation flow using a configured model. Test MySQL concurrency against the dedicated local `tutorconnect_test` database; never point the reset-based test profile at RDS's application database.
