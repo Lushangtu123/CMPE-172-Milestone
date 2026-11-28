@@ -34,6 +34,8 @@
   --accent-soft: light-dark(#b3c09d, #3e4d3a);
   --focus: light-dark(#a88a45, #d4b86c);
   --focus-field: light-dark(#a4b68d, #7f9a64);
+  /* Focused fields: accent border plus a soft halo that hugs it (no gap). */
+  --focus-ring: light-dark(rgb(122 139 85 / 0.26), rgb(166 186 120 / 0.3));
 
   /* Status */
   --success-bg: light-dark(#e8efdc, #223221);
@@ -885,12 +887,7 @@ textarea {
   min-height: 47px;
   font-size: var(--text-md);
 }
-input:focus,
-select:focus,
-textarea:focus {
-  outline: 2px solid var(--focus-field);
-  outline-offset: 1px;
-}
+
 input::placeholder,
 textarea::placeholder {
   color: var(--placeholder);
@@ -1736,10 +1733,7 @@ dialog .actions {
   background: var(--field);
   gap: 12px;
 }
-.composer-input:focus-within {
-  outline: 2px solid var(--focus-field);
-  outline-offset: 1px;
-}
+
 .composer-input textarea {
   resize: none;
   background: none;
@@ -3072,6 +3066,31 @@ input:-webkit-autofill:focus {
 .site-header nav {
   scrollbar-width: thin;
   scrollbar-color: var(--line-accent) transparent;
+}
+
+/* ---------- Focus ring for fields ----------
+ * Darker border plus a soft halo drawn with box-shadow, so the ring sits flush on the field.
+ * The transparent outline is invisible normally but becomes a real outline in Windows
+ * high-contrast (forced colors) mode, where box-shadows are removed.
+ */
+input,
+select,
+textarea,
+.composer-input {
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+:is(input, select, textarea):focus,
+.composer-input:focus-within {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  border-color: var(--accent-icon);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.composer-input textarea:focus {
+  border-color: transparent;
+  box-shadow: none;
 }
 
 /* ---------- Icons inside text, buttons and decorative slots ---------- */
