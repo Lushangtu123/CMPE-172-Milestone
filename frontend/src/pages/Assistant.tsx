@@ -5,16 +5,28 @@ import { useAuth } from "../lib/auth";
 import { useResource } from "../lib/useResource";
 import type { Conversation, HistoryPage, Transcript, Turn } from "../lib/types";
 import { dateTime, Empty, ErrorNotice, Loading } from "../components/ui";
+import { RichText } from "../components/RichText";
+import { useToast } from "../components/toast";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
   ArrowUpRightIcon,
   CloseIcon,
+  CopyIcon,
   PlusIcon,
   SparkleIcon,
 } from "../components/icons";
 
 function Messages({ messages }: { messages: Turn[] }) {
+  const toast = useToast();
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("Copied to clipboard.");
+    } catch {
+      toast("Copy is not available in this browser.", "error");
+    }
+  }
   return (
     <>
       {messages.map((message, index) => (
@@ -26,17 +38,24 @@ function Messages({ messages }: { messages: Turn[] }) {
             <span className="message-author">
               {message.role === "assistant" ? "TutorConnect assistant" : "You"}
             </span>
-            <div className="message-text">
-              {message.text
-                .split(/(\*\*[^*]+\*\*)/g)
-                .map((part, i) =>
-                  part.startsWith("**") && part.endsWith("**") ? (
-                    <strong key={i}>{part.slice(2, -2)}</strong>
-                  ) : (
-                    part
-                  ),
-                )}
-            </div>
+            {message.role === "assistant" ? (
+              <>
+                <div className="message-text">
+                  <RichText text={message.text} />
+                </div>
+                <div className="message-actions">
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => copy(message.text)}
+                  >
+                    <CopyIcon /> Copy
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="message-text">{message.text}</div>
+            )}
           </div>
         </article>
       ))}
@@ -109,6 +128,8 @@ export function Assistant() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState("");
+  // The last message that failed for a retryable reason (server error, rate limit).
+  const [failed, setFailed] = useState("");
   const [uncertain, setUncertain] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [page, setPage] = useState(0);
@@ -158,6 +179,7 @@ export function Assistant() {
     if (kind === "chat" && !text.trim()) return;
     setBusy(true);
     setError("");
+    setFailed("");
     setSending(kind === "chat" ? text.trim() : "");
     try {
       const data: Record<string, string | number> =
@@ -177,6 +199,13 @@ export function Assistant() {
       history.reload();
     } catch (e) {
       setError((e as Error).message);
+      // Offer a retry only when the request certainly did not go through and resending is safe.
+      if (
+        kind === "chat" &&
+        e instanceof ApiError &&
+        (e.status === 429 || e.status >= 500)
+      )
+        setFailed(text.trim());
       if (e instanceof ApiError && e.status === 0) setUncertain(true);
       // A proposal may have been consumed on a conflict; never replay its token.
       else if (kind === "confirm" || kind === "chat") {
@@ -320,7 +349,10 @@ export function Assistant() {
         ) : (
           <>
             <div className="chat-scroll" aria-busy={busy}>
-              <ErrorNotice message={error} />
+              <ErrorNotice
+                message={error}
+                retry={failed ? () => action("chat", failed) : undefined}
+              />
               {(uncertain || (!current && !loading)) && (
                 <button
                   className="secondary"

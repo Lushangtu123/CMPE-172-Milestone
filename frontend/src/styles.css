@@ -3323,6 +3323,102 @@ input:-webkit-autofill:focus {
   flex-shrink: 0;
 }
 
+/* ---------- Assistant: formatted replies and actions ---------- */
+.message-text:has(> .rich-text) {
+  white-space: normal;
+}
+.rich-text > * {
+  margin: 0;
+}
+.rich-text > * + * {
+  margin-top: 10px;
+}
+.rich-text ul,
+.rich-text ol {
+  padding-left: 1.3em;
+}
+.rich-text li + li {
+  margin-top: 4px;
+}
+.rich-text li::marker {
+  color: var(--accent-icon);
+}
+.rich-text code {
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--tint-2);
+  font-size: 0.92em;
+}
+.message-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 4px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.message:hover .message-actions,
+.message-actions:focus-within {
+  opacity: 1;
+}
+@media (hover: none) {
+  .message-actions {
+    opacity: 1;
+  }
+}
+.message-actions .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  font-size: var(--text-xs);
+  color: var(--muted);
+  text-decoration: none;
+}
+.message-actions .text-button:hover:not(:disabled) {
+  color: var(--primary-ink);
+}
+.message-actions .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------- Dialogs: bottom sheet on phones ---------- */
+@media (max-width: 580px) {
+  dialog {
+    width: 100%;
+    max-width: none;
+    margin: auto 0 0;
+    padding: 26px 22px calc(22px + env(safe-area-inset-bottom));
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-bottom: 0;
+  }
+  dialog[open] {
+    animation: sheet-up 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  dialog::before {
+    content: "";
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: -12px auto 18px;
+    border-radius: var(--radius-pill);
+    background: var(--line-strong);
+  }
+  dialog h2 {
+    font-size: 26px;
+  }
+  /* Safe choice ("Go back") last, nearest the thumb; the action above it. */
+  dialog .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
 /* ---------- Assistant: offline state ---------- */
 .assistant-offline .actions {
   justify-content: center;
