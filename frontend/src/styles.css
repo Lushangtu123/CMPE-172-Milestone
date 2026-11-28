@@ -2959,6 +2959,81 @@ dialog .actions {
   color: var(--ink);
 }
 
+/*
+ * ---------- Browser-drawn control parts, redrawn to match the icon set ----------
+ * Like the select arrow: never ship the browser's default glyphs/colors for
+ * date pickers, disclosure markers, autofill or scrollbars.
+ */
+input[type="date"],
+input[type="datetime-local"] {
+  --calendar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2356695e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15' rx='2'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E");
+}
+:root[data-theme="dark"] input[type="date"],
+:root[data-theme="dark"] input[type="datetime-local"] {
+  --calendar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b5c2b8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15' rx='2'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) input[type="date"],
+  :root:not([data-theme="light"]) input[type="datetime-local"] {
+    --calendar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b5c2b8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15' rx='2'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E");
+  }
+}
+input::-webkit-calendar-picker-indicator {
+  width: 16px;
+  height: 16px;
+  padding: 4px;
+  margin-left: 8px;
+  margin-right: -4px;
+  border-radius: var(--radius-xs);
+  background: var(--calendar-icon) center / 16px 16px no-repeat;
+  opacity: 1;
+  cursor: pointer;
+}
+input::-webkit-calendar-picker-indicator:hover {
+  background-color: var(--tint-2);
+}
+
+/* Disclosure marker: a line chevron that turns when the panel opens. */
+summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-left: 2px;
+  border-right: 1.7px solid currentColor;
+  border-bottom: 1.7px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.2s;
+}
+details[open] > summary::before {
+  transform: translate(0, -2px) rotate(45deg);
+}
+
+/* Autofill: keep our field colors instead of Chrome's blue/yellow fill. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--ink);
+  -webkit-box-shadow: 0 0 0 1000px var(--field) inset;
+  caret-color: var(--ink);
+  transition: background-color 9999s ease-out 0s;
+}
+
+/* Inner scroll areas: thin, token-colored scrollbars like the chat column. */
+.history-list,
+.site-header nav {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-accent) transparent;
+}
+
 /* ---------- Icons inside text, buttons and decorative slots ---------- */
 .icon {
   width: 1.15em;
