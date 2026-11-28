@@ -94,7 +94,8 @@ const suggestions = [
   },
 ];
 export function Assistant() {
-  const { account } = useAuth();
+  const { account, assistantAvailable } = useAuth();
+  const offline = !assistantAvailable;
   const draftKey = `tutorconnect-draft-${account!.id}`;
   const [draft, setDraft] = useState(() => {
     try {
@@ -203,7 +204,7 @@ export function Assistant() {
   const expired = pending
     ? new Date(pending.expiresAt).getTime() <= clock
     : false;
-  const disabled = busy || loading || uncertain || !current;
+  const disabled = busy || loading || uncertain || !current || offline;
   return (
     <section className="assistant-shell">
       <aside className={`chat-sidebar ${sidebar ? "is-open" : ""}`}>
@@ -335,36 +336,67 @@ export function Assistant() {
                   <span className="welcome-star">
                     <SparkleIcon />
                   </span>
-                  <p className="eyebrow">A GOOD PLACE TO START</p>
-                  <h2>
-                    What’s on
-                    <br />
-                    <em>your mind?</em>
-                  </h2>
-                  <p>
-                    I can find sessions, look up your appointments,
-                    <br />
-                    and help you understand tutoring policies.
-                  </p>
-                  <div className="suggestions">
-                    {suggestions.map((s) => (
-                      <button
-                        className="suggestion"
-                        key={s.title}
-                        disabled={disabled}
-                        onClick={() => {
-                          setDraft(s.prompt);
-                          action("chat", s.prompt);
-                        }}
-                      >
-                        <span>
-                          <ArrowUpRightIcon />
-                        </span>
-                        <strong>{s.title}</strong>
-                        <small>{s.text}</small>
-                      </button>
-                    ))}
-                  </div>
+                  {offline ? (
+                    <div className="assistant-offline" role="status">
+                      <p className="eyebrow">OFFLINE FOR NOW</p>
+                      <h2>
+                        The assistant is
+                        <br />
+                        <em>taking a break.</em>
+                      </h2>
+                      <p>
+                        You can still find and book sessions yourself, and your
+                        saved conversations remain available.
+                      </p>
+                      <div className="actions">
+                        <Link className="button" to="/sessions" viewTransition>
+                          Find a session <ArrowUpRightIcon />
+                        </Link>
+                        <Link
+                          className="button secondary"
+                          to="/appointments"
+                          viewTransition
+                        >
+                          My appointments
+                        </Link>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="eyebrow">A GOOD PLACE TO START</p>
+                      <h2>
+                        What’s on
+                        <br />
+                        <em>your mind?</em>
+                      </h2>
+                      <p>
+                        I can find sessions, look up your appointments,
+                        <br />
+                        and help you understand tutoring policies.
+                      </p>
+                    </>
+                  )}
+                  {!offline && (
+                    <div className="suggestions">
+                      {suggestions.map((s) => (
+                        <button
+                          className="suggestion"
+                          key={s.title}
+                          disabled={disabled}
+                          onClick={() => {
+                            setDraft(s.prompt);
+                            action("chat", s.prompt);
+                          }}
+                        >
+                          <span>
+                            <ArrowUpRightIcon />
+                          </span>
+                          <strong>{s.title}</strong>
+                          <small>{s.text}</small>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
               <div aria-live="polite" aria-relevant="additions">
@@ -445,7 +477,11 @@ export function Assistant() {
                   ref={inputRef}
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
-                  placeholder="Ask about a session, your schedule, or a policy…"
+                  placeholder={
+                    offline
+                      ? "The assistant is offline right now"
+                      : "Ask about a session, your schedule, or a policy…"
+                  }
                   rows={2}
                   maxLength={2000}
                   disabled={disabled}

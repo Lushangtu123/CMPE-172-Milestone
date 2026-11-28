@@ -41,14 +41,20 @@ public class AiChatService {
     this.historyStore = historyStore;
   }
 
+  /** Shown to visitors; operators enable the model with AI_ENABLED and GEMINI_API_KEY. */
+  public static final String OFFLINE_MESSAGE =
+      "The assistant is offline right now. You can still find and book sessions yourself.";
+
+  /** Whether a chat model is configured, so clients can show an offline state up front. */
+  public boolean available() {
+    return models.getIfAvailable() != null;
+  }
+
   public Map<String, Object> chat(Account actor, AiConversation state, String message) {
     if (message == null || message.isBlank() || message.length() > 2000)
       throw new AppException(BAD_REQUEST, "Enter a message of 1 to 2000 characters.");
     var model = models.getIfAvailable();
-    if (model == null)
-      throw new AppException(
-          SERVICE_UNAVAILABLE,
-          "AI is not configured. Set AI_ENABLED=true and GEMINI_API_KEY on the server.");
+    if (model == null) throw new AppException(SERVICE_UNAVAILABLE, OFFLINE_MESSAGE);
     state.begin();
     var history = new ArrayList<Message>();
     for (var t : state.turns)

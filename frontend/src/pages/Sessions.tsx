@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from "react-router-dom";
+import { Avatar } from "../components/Avatar";
 import { useResource } from "../lib/useResource";
 import { useAuth } from "../lib/auth";
 import type { Catalog, SlotPage } from "../lib/types";
@@ -249,15 +250,10 @@ export function Sessions() {
                 </h3>
                 <p className="muted">{slot.description}</p>
                 <div className="tutor-line">
-                  <span className="avatar">
-                    {slot.providerName
-                      .split(" ")
-                      .map((n) => n[0])
-                      .join("")}
-                  </span>
+                  <Avatar name={slot.providerName} />
                   <div>
                     <strong>{slot.providerName}</strong>
-                    <span>Your tutor</span>
+                    <span>{slot.providerBio || "Your tutor"}</span>
                   </div>
                 </div>
                 <div className="session-bottom">

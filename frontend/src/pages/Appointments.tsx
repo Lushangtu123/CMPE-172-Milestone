@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Avatar } from "../components/Avatar";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { useResource } from "../lib/useResource";
@@ -12,6 +13,7 @@ import {
   Empty,
   ErrorNotice,
   startsIn,
+  utc,
 } from "../components/ui";
 import {
   ArrowUpRightIcon,
@@ -47,7 +49,11 @@ export function AppointmentRows({
                 APPOINTMENT #{item.appointmentId}
               </span>
               <h3>{item.serviceName}</h3>
-              <p>
+              <p className="row-meta">
+                <Avatar
+                  name={provider ? item.customerName : item.providerName}
+                  size="sm"
+                />
                 {provider ? item.customerName : item.providerName}{" "}
                 <span>·</span> {dateTime(item.startTime)}
               </p>
@@ -96,8 +102,26 @@ export function Appointments() {
   const [cancel, setCancel] = useState<Appointment | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const upcoming = resource.data?.filter((a) => a.status === "BOOKED") ?? [];
-  const history = resource.data?.filter((a) => a.status !== "BOOKED") ?? [];
+  const byStart = (a: Appointment, b: Appointment) =>
+    utc(a.startTime).getTime() - utc(b.startTime).getTime();
+  const upcoming = (resource.data ?? [])
+    .filter((a) => a.status === "BOOKED")
+    .sort(byStart);
+  const history = (resource.data ?? [])
+    .filter((a) => a.status !== "BOOKED")
+    .sort((a, b) => byStart(b, a));
+  // Upcoming sessions split into the next seven days and everything after.
+  const weekEnd = Date.now() + 7 * 86_400_000;
+  const groups = [
+    {
+      title: "Next 7 days",
+      items: upcoming.filter((a) => utc(a.startTime).getTime() < weekEnd),
+    },
+    {
+      title: "Later",
+      items: upcoming.filter((a) => utc(a.startTime).getTime() >= weekEnd),
+    },
+  ].filter((g) => g.items.length > 0);
   async function confirmCancel() {
     if (!cancel) return;
     setBusy(true);
@@ -151,13 +175,29 @@ export function Appointments() {
       {resource.loading && !resource.data ? (
         <AppointmentListSkeleton />
       ) : (tab === "upcoming" ? upcoming : history).length ? (
-        <AppointmentRows
-          items={tab === "upcoming" ? upcoming : history}
-          onCancel={(a) => {
-            setError("");
-            setCancel(a);
-          }}
-        />
+        tab === "upcoming" ? (
+          groups.map((group) => (
+            <section
+              className="appointment-group"
+              key={group.title}
+              aria-label={group.title}
+            >
+              <h2 className="group-title">
+                {group.title}{" "}
+                <span className="count">{group.items.length}</span>
+              </h2>
+              <AppointmentRows
+                items={group.items}
+                onCancel={(a) => {
+                  setError("");
+                  setCancel(a);
+                }}
+              />
+            </section>
+          ))
+        ) : (
+          <AppointmentRows items={history} />
+        )
       ) : (
         !resource.error && (
           <Empty

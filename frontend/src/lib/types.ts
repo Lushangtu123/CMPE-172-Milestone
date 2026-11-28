@@ -7,10 +7,13 @@ export interface Account {
 export interface Session {
   account: Account | null;
   csrf: { headerName: string; token: string };
+  /** False when the server has no AI model configured. */
+  assistantAvailable?: boolean;
 }
 export interface Provider {
   providerId: number;
   name: string;
+  bio?: string | null;
 }
 export interface Service {
   serviceId: number;
@@ -34,6 +37,7 @@ export interface Slot {
   startTime: string;
   endTime: string;
   status: string;
+  providerBio?: string | null;
 }
 export interface SlotPage {
   items: Slot[];

@@ -77,6 +77,24 @@ class ApiContractTests {
   }
 
   @Test
+  void tutorBiosAndAssistantStatusAreExposed() throws Exception {
+    var catalog = json.readTree(send("/api/catalog", null).body());
+    assertThat(catalog.path("providers").get(0).path("bio").asText()).isNotBlank();
+    var slot = json.readTree(send("/api/slots?size=1", null).body()).path("items").get(0);
+    assertThat(slot.path("providerBio").asText()).isNotBlank();
+    var session = json.readTree(send("/api/session", null).body());
+    assertThat(session.path("assistantAvailable").isBoolean()).isTrue();
+    assertThat(session.path("assistantAvailable").asBoolean()).as("tests run without a model").isFalse();
+
+    signIn("maya.patel@example.com");
+    var offline = problem(send("/api/customer/ai/chat", "message=hello"), 503);
+    assertThat(offline.path("detail").asText())
+        .as("visitors never see server configuration")
+        .contains("offline")
+        .doesNotContain("GEMINI", "AI_ENABLED");
+  }
+
+  @Test
   void apiDescriptionIsPublishedForTheJsonApiOnly() throws Exception {
     var response = send("/v3/api-docs", null);
     assertThat(response.statusCode()).isEqualTo(200);

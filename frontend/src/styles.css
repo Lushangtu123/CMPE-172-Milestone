@@ -49,6 +49,20 @@
   --cool-line: light-dark(#d5ddd9, #33403b);
   --cool-ink: light-dark(#556d62, #a8bcb2);
 
+  /* Avatar tones: soft fill + deep ink in light mode, the reverse in dark mode */
+  --tone-1-bg: light-dark(#dfe8d3, #2c3b2a);
+  --tone-1-ink: light-dark(#3c5a2e, #c6dcae);
+  --tone-2-bg: light-dark(#efe3cf, #3d3322);
+  --tone-2-ink: light-dark(#7a5a25, #e6cf9f);
+  --tone-3-bg: light-dark(#f1dcd4, #3f2a24);
+  --tone-3-ink: light-dark(#8a4636, #efbcaa);
+  --tone-4-bg: light-dark(#d9e5ea, #23343b);
+  --tone-4-ink: light-dark(#2f5a6b, #b4d3df);
+  --tone-5-bg: light-dark(#e6dcea, #352a3b);
+  --tone-5-ink: light-dark(#5d4370, #d6c0e3);
+  --tone-6-bg: light-dark(#e9e6cf, #36351f);
+  --tone-6-ink: light-dark(#5e5a24, #dcd8a1);
+
   /* Elevation */
   --shadow-tint: light-dark(rgb(32 56 38 / 0.05), rgb(0 0 0 / 0.32));
   --shadow-tint-strong: light-dark(rgb(23 43 42 / 0.16), rgb(0 0 0 / 0.55));
@@ -2793,8 +2807,10 @@ dialog .actions {
 .booking-main {
   grid-area: main;
 }
-.good-to-know {
+.booking-notes {
   grid-area: know;
+  display: grid;
+  gap: 32px;
 }
 .booking-summary {
   grid-area: summary;
@@ -3276,6 +3292,325 @@ input:-webkit-autofill:focus {
   display: inline-flex;
   gap: 6px;
   color: var(--primary-ink);
+}
+
+/* ---------- Avatars ---------- */
+.avatar[class*="tone-"] {
+  border-color: transparent;
+  font-family: var(--sans);
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+.avatar.tone-1 { background: var(--tone-1-bg); color: var(--tone-1-ink); }
+.avatar.tone-2 { background: var(--tone-2-bg); color: var(--tone-2-ink); }
+.avatar.tone-3 { background: var(--tone-3-bg); color: var(--tone-3-ink); }
+.avatar.tone-4 { background: var(--tone-4-bg); color: var(--tone-4-ink); }
+.avatar.tone-5 { background: var(--tone-5-bg); color: var(--tone-5-ink); }
+.avatar.tone-6 { background: var(--tone-6-bg); color: var(--tone-6-ink); }
+.avatar.sm {
+  width: 22px;
+  height: 22px;
+  font-size: 0.625rem;
+  flex-shrink: 0;
+}
+.avatar.md {
+  font-size: var(--text-sm);
+}
+.avatar.lg {
+  width: 52px;
+  height: 52px;
+  font-size: var(--text-lg);
+  flex-shrink: 0;
+}
+
+/* ---------- Assistant: offline state ---------- */
+.assistant-offline .actions {
+  justify-content: center;
+  margin-top: 24px;
+}
+.assistant-offline > p:not(.eyebrow) {
+  max-width: 440px;
+  margin: 0 auto;
+  color: var(--muted);
+}
+
+/* ---------- Appointments: groups and people ---------- */
+.appointment-group + .appointment-group {
+  margin-top: 18px;
+}
+.group-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 22px 0 4px;
+  font: 600 var(--text-md) var(--sans);
+  letter-spacing: 0;
+  color: var(--ink-soft);
+}
+.appointment-info .row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.appointment-info .row-meta > span:not(.avatar) {
+  margin: 0 2px;
+}
+.appointment-info .row-meta > .avatar {
+  margin: 0;
+}
+
+/* ---------- Booking: other times with this tutor ---------- */
+.other-times h2 {
+  font: 600 var(--text-base) var(--sans);
+  letter-spacing: 0;
+  margin-bottom: 12px;
+}
+.other-times ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.other-time {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px 10px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  transition:
+    border-color 0.18s,
+    box-shadow 0.18s;
+}
+.other-time:hover {
+  border-color: var(--line-accent);
+  box-shadow: var(--shadow-sm);
+}
+.other-time .date-tile {
+  min-width: 42px;
+  width: 42px;
+  height: 46px;
+}
+.other-time .date-tile b {
+  font-size: 22px;
+}
+.other-time-text {
+  flex: 1;
+  min-width: 0;
+}
+.other-time-text strong {
+  display: block;
+  font-size: var(--text-md);
+}
+.other-time-text small {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.other-time > .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--primary-ink);
+}
+
+/* ---------- Home: signed-in welcome ---------- */
+.welcome {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.9fr);
+  gap: 48px;
+  align-items: start;
+  padding: 8px 0 48px;
+}
+.welcome h1 {
+  font-size: clamp(38px, 4.4vw, 58px);
+  line-height: 1.06;
+  margin-bottom: 28px;
+}
+.quick-actions {
+  display: grid;
+  gap: 10px;
+  max-width: 520px;
+}
+.quick-action {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  transition:
+    border-color 0.18s,
+    box-shadow 0.18s,
+    transform 0.18s;
+}
+.quick-action:hover {
+  border-color: var(--line-accent);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+.quick-action > .icon {
+  width: 22px;
+  height: 22px;
+  color: var(--accent-icon);
+}
+.quick-action strong {
+  display: block;
+  font-size: var(--text-base);
+}
+.quick-action small {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.next-session {
+  padding: 26px;
+  box-shadow: var(--shadow-sm);
+}
+.next-session .eyebrow {
+  margin-bottom: 16px;
+}
+.next-when {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.next-when strong {
+  display: block;
+  font-size: var(--text-lg);
+}
+.next-when div > span {
+  font-size: var(--text-md);
+  color: var(--muted);
+}
+.next-when .countdown {
+  margin: 0 0 0 auto;
+}
+.next-session h2 {
+  font-size: 30px;
+  margin: 18px 0 8px;
+}
+.next-with {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--text-md);
+  color: var(--ink-soft);
+  margin-bottom: 20px;
+}
+.next-session .actions {
+  gap: 10px;
+}
+.next-session .actions .icon {
+  width: 16px;
+  height: 16px;
+}
+.next-empty h2 {
+  margin-top: 0;
+}
+
+/* ---------- Home: meet the tutors ---------- */
+.tutors-section {
+  padding: 8px 0 56px;
+  border-top: 1px solid var(--line);
+}
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+  margin: 40px 0 24px;
+}
+.section-head h2 {
+  margin: 0;
+}
+.section-head .eyebrow {
+  margin-bottom: 14px;
+}
+.tutor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 20px;
+}
+.tutor-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s,
+    transform 0.2s;
+}
+.tutor-card:hover {
+  border-color: var(--line-accent);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+.tutor-card:has(.card-link:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.tutor-card h3 {
+  font: 26px/1.15 var(--serif);
+  margin: 6px 0 0;
+}
+.tutor-bio {
+  margin: 0;
+  font-size: var(--text-base);
+  color: var(--ink-soft);
+}
+.tutor-subjects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tutor-subjects li {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--tint-2);
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+.tutor-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 10px;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--primary-ink);
+}
+@media (max-width: 800px) {
+  .welcome {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+}
+@media (max-width: 580px) {
+  .welcome h1 {
+    font-size: 36px;
+  }
+  .section-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .next-session {
+    padding: 22px;
+  }
 }
 
 /* ---------- Icons, theme toggle, navigation ---------- */

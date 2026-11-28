@@ -1,8 +1,9 @@
 import { useState } from "react";
+import { Avatar } from "../components/Avatar";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { useResource } from "../lib/useResource";
-import type { Appointment, Slot } from "../lib/types";
+import type { Appointment, Slot, SlotPage } from "../lib/types";
 import {
   Badge,
   dateParts,
@@ -17,6 +18,7 @@ import {
 import { BookingSkeleton } from "../components/skeletons";
 import {
   ArrowLeftIcon,
+  ArrowRightIcon,
   ArrowUpRightIcon,
   CalendarIcon,
   CheckIcon,
@@ -70,33 +72,31 @@ export function Booking() {
             <h1>{slot.serviceName}</h1>
             {slot.description && <p className="intro">{slot.description}</p>}
             <div className="tutor-line">
-              <span className="avatar">
-                {slot.providerName
-                  .split(" ")
-                  .map((n) => n[0])
-                  .join("")}
-              </span>
+              <Avatar name={slot.providerName} />
               <div>
                 <strong>{slot.providerName}</strong>
-                <span>Your tutor</span>
+                <span>{slot.providerBio || "Your tutor"}</span>
               </div>
             </div>
           </div>
-          <section className="good-to-know" aria-labelledby="know-title">
-            <h2 id="know-title">Good to know</h2>
-            <ul>
-              <li>
-                One-on-one with {slot.providerName.split(" ")[0]} for{" "}
-                {slot.durationMinutes} minutes.
-              </li>
-              <li>Your spot is reserved once the confirmation appears.</li>
-              <li>
-                Plans change? Cancel from My appointments any time before the
-                session starts.
-              </li>
-              <li>Times are shown in your time zone ({localZone()}).</li>
-            </ul>
-          </section>
+          <div className="booking-notes">
+            <section className="good-to-know" aria-labelledby="know-title">
+              <h2 id="know-title">Good to know</h2>
+              <ul>
+                <li>
+                  One-on-one with {slot.providerName.split(" ")[0]} for{" "}
+                  {slot.durationMinutes} minutes.
+                </li>
+                <li>Your spot is reserved once the confirmation appears.</li>
+                <li>
+                  Plans change? Cancel from My appointments any time before the
+                  session starts.
+                </li>
+                <li>Times are shown in your time zone ({localZone()}).</li>
+              </ul>
+            </section>
+            <OtherTimes slot={slot} />
+          </div>
           <aside className="panel booking-summary" aria-label="Booking summary">
             <p className="eyebrow">YOUR SESSION</p>
             <div className="summary-when">
@@ -152,6 +152,59 @@ export function Booking() {
     </>
   );
 }
+/** A few more open times with the same tutor, for a quick switch. */
+function OtherTimes({ slot }: { slot: Slot }) {
+  const others = useResource<SlotPage>(
+    `/api/slots?providerId=${slot.providerId}&size=5`,
+  );
+  const items = (others.data?.items ?? [])
+    .filter((s) => s.slotId !== slot.slotId)
+    .slice(0, 4);
+  if (!others.loading && items.length === 0) return null;
+  return (
+    <section className="other-times" aria-labelledby="other-times-title">
+      <h2 id="other-times-title">
+        Other times with {slot.providerName.split(" ")[0]}
+      </h2>
+      {others.loading ? (
+        <div className="skeleton-stack" role="status" aria-label="Loading">
+          <span className="skeleton" style={{ height: 58 }} />
+          <span className="skeleton" style={{ height: 58 }} />
+        </div>
+      ) : (
+        <ul>
+          {items.map((s) => {
+            const d = dateParts(s.startTime);
+            return (
+              <li key={s.slotId}>
+                <Link
+                  className="other-time"
+                  to={`/book/${s.slotId}`}
+                  viewTransition
+                >
+                  <span className="date-tile">
+                    <span>{d.month}</span>
+                    <b>{d.day}</b>
+                  </span>
+                  <span className="other-time-text">
+                    <strong>
+                      {d.weekday}, {d.time}
+                    </strong>
+                    <small>
+                      {s.serviceName} · {s.durationMinutes} min
+                    </small>
+                  </span>
+                  <ArrowRightIcon />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export function Confirmation() {
   const { id } = useParams();
   const resource = useResource<Appointment>(`/api/customer/appointments/${id}`);

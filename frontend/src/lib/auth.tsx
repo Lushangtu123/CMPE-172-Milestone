@@ -11,17 +11,21 @@ import type { Account } from "./types";
 
 interface Auth {
   account: Account | null;
+  /** Whether the AI assistant can answer (false when no model is configured). */
+  assistantAvailable: boolean;
   refresh: () => Promise<Account | null>;
   logout: () => Promise<void>;
 }
 const Context = createContext<Auth | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<Account | null>(null);
+  const [assistantAvailable, setAssistantAvailable] = useState(true);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   async function refresh() {
     const session = await getSession();
     setAccount(session.account);
+    setAssistantAvailable(session.assistantAvailable ?? true);
     return session.account;
   }
   function initialize() {
@@ -59,7 +63,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         )}
       </div>
     );
-  return <Context value={{ account, refresh, logout }}>{children}</Context>;
+  return (
+    <Context value={{ account, assistantAvailable, refresh, logout }}>
+      {children}
+    </Context>
+  );
 }
 export function useAuth() {
   const value = useContext(Context);

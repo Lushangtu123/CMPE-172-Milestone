@@ -44,7 +44,7 @@ public class SlotRepository {
 
   private static final String SELECT =
       """
-      SELECT s.slot_id,s.service_id,sv.provider_id,u.name provider_name,sv.name service_name,sv.description,sv.duration_minutes,s.start_time,s.end_time,
+      SELECT s.slot_id,s.service_id,sv.provider_id,u.name provider_name,sv.name service_name,sv.description,sv.duration_minutes,s.start_time,s.end_time,p.bio provider_bio,
       CASE WHEN a.appointment_id IS NULL THEN 'OPEN' ELSE 'BOOKED' END status
       FROM availability_slots s JOIN services sv ON sv.service_id=s.service_id JOIN providers p ON p.provider_id=sv.provider_id
       JOIN users u ON u.user_id=p.user_id LEFT JOIN appointments a ON a.active_slot_id=s.slot_id
@@ -61,7 +61,8 @@ public class SlotRepository {
               rs.getInt("duration_minutes"),
               rs.getObject("start_time", LocalDateTime.class),
               rs.getObject("end_time", LocalDateTime.class),
-              rs.getString("status"));
+              rs.getString("status"),
+              rs.getString("provider_bio"));
 
   /** Open future slots; `from`/`to` (UTC, either may be null) bound the start time. */
   public SlotPage available(
@@ -116,9 +117,9 @@ public class SlotRepository {
 
   public List<ProviderDto> providers() {
     return jdbc.query(
-        "SELECT p.provider_id,u.name FROM providers p JOIN users u ON u.user_id=p.user_id ORDER BY"
+        "SELECT p.provider_id,u.name,p.bio FROM providers p JOIN users u ON u.user_id=p.user_id ORDER BY"
             + " u.name",
-        (rs, n) -> new ProviderDto(rs.getLong(1), rs.getString(2)));
+        (rs, n) -> new ProviderDto(rs.getLong(1), rs.getString(2), rs.getString(3)));
   }
 
   public List<ServiceDto> services() {

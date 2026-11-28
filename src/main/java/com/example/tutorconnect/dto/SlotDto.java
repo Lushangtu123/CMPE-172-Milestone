@@ -12,4 +12,5 @@ public record SlotDto(
     Integer durationMinutes,
     LocalDateTime startTime,
     LocalDateTime endTime,
-    String status) {}
+    String status,
+    String providerBio) {}
