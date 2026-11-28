@@ -1,6 +1,7 @@
 package com.example.tutorconnect.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,6 +30,12 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
   Object malformed(Exception e, HttpServletRequest r) {
     return error(HttpStatus.BAD_REQUEST, "Invalid request body.", r);
+  }
+
+  @ExceptionHandler(TooManyRequestsException.class)
+  Object tooMany(TooManyRequestsException e, HttpServletRequest r, HttpServletResponse res) {
+    res.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(e.retryAfterSeconds()));
+    return error(e.status(), e.getMessage(), r);
   }
 
   @ExceptionHandler(AppException.class)

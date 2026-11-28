@@ -1,6 +1,7 @@
 package com.example.tutorconnect.ai;
 
 import com.example.tutorconnect.exception.AppException;
+import com.example.tutorconnect.ratelimit.AiUsageLimits;
 import com.example.tutorconnect.security.Account;
 import jakarta.servlet.http.HttpSession;
 import java.util.*;
@@ -14,11 +15,13 @@ import org.springframework.web.bind.annotation.*;
 public class AiController {
   private final AiChatService chat;
   private final AiChatHistory historyStore;
+  private final AiUsageLimits limits;
   private static final int HISTORY_PAGE_SIZE = 20;
 
-  public AiController(AiChatService chat, AiChatHistory historyStore) {
+  public AiController(AiChatService chat, AiChatHistory historyStore, AiUsageLimits limits) {
     this.chat = chat;
     this.historyStore = historyStore;
+    this.limits = limits;
   }
 
   private AiConversation state(HttpSession session, Account actor) {
@@ -69,6 +72,7 @@ public class AiController {
   @ResponseBody
   Map<String, Object> chat(
       @AuthenticationPrincipal Account actor, HttpSession session, @RequestParam String message) {
+    limits.chat(actor.id());
     var s = state(session, actor);
     synchronized (s) {
       return chat.chat(actor, s, message);

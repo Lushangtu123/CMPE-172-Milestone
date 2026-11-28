@@ -1,5 +1,8 @@
 package com.example.tutorconnect.security;
 
+import com.example.tutorconnect.exception.TooManyRequestsException;
+import com.example.tutorconnect.ratelimit.LoginThrottle;
+import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -13,9 +16,22 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
+import org.springframework.web.filter.OncePerRequestFilter;
 
 @Configuration
 public class SecurityConfig {
+  /**
+   * The server-rendered pages load only same-origin CSS/JS with no inline code, so the policy
+   * can stay strict. (The React app is served by Vercel and is not covered by this header.)
+   */
+  static final String CONTENT_SECURITY_POLICY =
+      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:;"
+          + " font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self';"
+          + " form-action 'self'; frame-ancestors 'none'";
+
   @Bean
   PasswordEncoder passwordEncoder() {
     return new BCryptPasswordEncoder();
@@ -42,8 +58,17 @@ public class SecurityConfig {
 
   @Bean
   @org.springframework.core.annotation.Order(2)
-  SecurityFilterChain security(HttpSecurity http) throws Exception {
-    http.authorizeHttpRequests(
+  SecurityFilterChain security(HttpSecurity http, LoginThrottle throttle) throws Exception {
+    http.addFilterBefore(loginThrottleFilter(throttle), UsernamePasswordAuthenticationFilter.class)
+        .headers(
+            h ->
+                h.contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))
+                    .referrerPolicy(r -> r.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+                    .addHeaderWriter(
+                        new StaticHeadersWriter(
+                            "Permissions-Policy",
+                            "camera=(), microphone=(), geolocation=(), payment=()")))
+        .authorizeHttpRequests(
             a ->
                 a.requestMatchers(
                         "/",
@@ -67,9 +92,10 @@ public class SecurityConfig {
         .formLogin(
             f ->
                 f.loginPage("/login")
-                    .successHandler(loginDestination())
+                    .successHandler(loginDestination(throttle))
                     .failureHandler(
                         (req, res, ex) -> {
+                          throttle.failed(req.getParameter("username"), req.getRemoteAddr());
                           if (wantsJson(req)) {
                             res.setStatus(401);
                             res.setContentType("application/json");
@@ -117,7 +143,7 @@ public class SecurityConfig {
     return http.build();
   }
 
-  private SavedRequestAwareAuthenticationSuccessHandler loginDestination() {
+  private SavedRequestAwareAuthenticationSuccessHandler loginDestination(LoginThrottle throttle) {
     var handler =
         new SavedRequestAwareAuthenticationSuccessHandler() {
           @Override
@@ -126,6 +152,7 @@ public class SecurityConfig {
               HttpServletResponse response,
               Authentication authentication)
               throws IOException, ServletException {
+            throttle.succeeded(authentication.getName());
             if (wantsJson(request)) {
               clearAuthenticationAttributes(request);
               request.getSession().removeAttribute("SPRING_SECURITY_SAVED_REQUEST");
@@ -146,6 +173,39 @@ public class SecurityConfig {
         };
     handler.setAlwaysUseDefaultTargetUrl(true);
     return handler;
+  }
+
+  /** Rejects sign-in attempts while the email or client address is throttled. */
+  private static OncePerRequestFilter loginThrottleFilter(LoginThrottle throttle) {
+    return new OncePerRequestFilter() {
+      @Override
+      protected boolean shouldNotFilter(HttpServletRequest request) {
+        return !("POST".equals(request.getMethod()) && "/login".equals(request.getServletPath()));
+      }
+
+      @Override
+      protected void doFilterInternal(
+          HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+          throws ServletException, IOException {
+        long wait =
+            throttle.retryAfterSeconds(request.getParameter("username"), request.getRemoteAddr());
+        if (wait == 0) {
+          chain.doFilter(request, response);
+          return;
+        }
+        response.setHeader("Retry-After", String.valueOf(wait));
+        if (wantsJson(request)) {
+          response.setStatus(429);
+          response.setContentType("application/json");
+          response
+              .getWriter()
+              .write(
+                  "{\"status\":429,\"message\":\"Too many sign-in attempts. Try again in "
+                      + TooManyRequestsException.describeWait(wait)
+                      + ".\"}");
+        } else response.sendRedirect("/login?locked");
+      }
+    };
   }
 
   private static boolean wantsJson(HttpServletRequest request) {
