@@ -1,5 +1,6 @@
 package com.example.tutorconnect.ai;
 
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import static org.springframework.http.HttpStatus.*;
 
 import com.example.tutorconnect.exception.AppException;
@@ -45,6 +46,7 @@ public class AiReminderService {
   @Scheduled(
       fixedDelayString = "${ai.reminders.delay:60000}",
       initialDelayString = "${ai.reminders.delay:60000}")
+  @SchedulerLock(name = "ai-reminders", lockAtMostFor = "PT10M", lockAtLeastFor = "PT30S")
   public void scheduled() {
     if (!scheduled || models.getIfAvailable() == null) return;
     try {

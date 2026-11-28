@@ -82,6 +82,7 @@ Required variables:
 - `RDS_USERNAME=tutorconnect`, generated `RDS_PASSWORD`
 - generated `NOTIFICATION_SERVICE_TOKEN`
 - `AI_ENABLED=false` until a valid Gemini key is configured
+- optional `METRICS_TOKEN`: enables `GET /actuator/prometheus` with `Authorization: Bearer <token>`. Without it, the endpoint refuses every request.
 
 To enable AI, set `AI_ENABLED=true`, `GEMINI_API_KEY`, `GEMINI_CHAT_MODEL=gemini-3.1-flash-lite`, `GEMINI_EMBEDDING_MODEL=gemini-embedding-001` and `AI_REMINDERS_ENABLED=true`. The notification transport remains a local demo sink; it does not send real email. Railway supplies `PORT`, and the RDS profile uses secure cookies and forwarded HTTPS headers. Generate an HTTPS service domain and wait for `/health` to pass before connecting the frontend. Review Railway's remaining trial credits and enforce spending limits in the workspace settings.
 

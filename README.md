@@ -49,7 +49,7 @@ The frontend proxies `/api`, `/login` and `/logout` through its own origin. Spri
 | Layer | Technologies |
 | --- | --- |
 | Frontend | React 19, TypeScript, Vite, React Router |
-| Backend | Java 17, Spring Boot 4.1.1, Spring Security |
+| Backend | Java 25 (virtual threads), Spring Boot 4.1.1, Spring Security |
 | AI | Spring AI 2.0.2, Gemini chat and embeddings, SimpleVectorStore |
 | Persistence | MySQL 8.4, JdbcTemplate; H2 for disposable demos and tests |
 | Deployment | Vercel, Railway, AWS RDS, Docker |
@@ -91,7 +91,7 @@ Explore [SecurityConfig](src/main/java/com/example/tutorconnect/security/Securit
 
 ## Run locally
 
-Requirements: **JDK 17, Maven and Node.js 24**. Docker is optional for the H2 demo and required for the Compose MySQL setup.
+Requirements: **JDK 25, Maven and Node.js 24**. Docker is optional for the H2 demo and required for the Compose MySQL setup.
 
 ```sh
 git clone --branch react-rds-upgrade https://github.com/Lushangtu123/CMPE-172-Milestone.git
@@ -130,7 +130,7 @@ Compose exposes the backend on `8080` and MySQL on `3307`. Its database volume p
 
 ## Verification
 
-The latest local verification completed **92 Java tests on H2**, the same **92 tests on MySQL 8.4**, **3 React API-client tests**, and **4 legacy assistant JavaScript tests**, all passing. The frontend also passed its TypeScript check and production build. These are local results, not a claim about hosted CI status or load capacity.
+The latest local verification completed **113 Java tests on H2**, the same **113 tests on MySQL**, **7 React tests**, and **4 legacy assistant JavaScript tests**, all passing. CI runs the MySQL suite against MySQL 8.4 through Testcontainers. The frontend also passed its TypeScript check and production build. These are local results, not a claim about hosted CI status or load capacity.
 
 Run the H2 suite from the repository root:
 
@@ -146,15 +146,13 @@ npm test
 npm run build
 ```
 
-For MySQL verification, start the local database and prepare the dedicated test database:
+For MySQL verification, start Docker and run:
 
 ```sh
-docker compose up -d --wait db
-docker compose exec -T db mysql -uroot -proot-demo-only -e "CREATE DATABASE IF NOT EXISTS tutorconnect_test; GRANT ALL PRIVILEGES ON tutorconnect_test.* TO 'tutorconnect'@'%';"
 ./scripts/test-mysql.sh
 ```
 
-The MySQL test profile resets its data. The script rejects database names other than `tutorconnect_test`; use a dedicated local test database, never the deployed application database. If local credentials differ from Compose defaults, set `TEST_DB_USERNAME` and `TEST_DB_PASSWORD`.
+Testcontainers starts a throwaway MySQL 8.4, so no local database setup is needed. To use an existing server instead, point `TEST_DB_URL` at a dedicated `tutorconnect_test` database and set `TEST_DB_USERNAME` and `TEST_DB_PASSWORD`. The profile resets its data, and the script rejects other database names; never point it at the deployed application database.
 
 Tests worth reading:
 

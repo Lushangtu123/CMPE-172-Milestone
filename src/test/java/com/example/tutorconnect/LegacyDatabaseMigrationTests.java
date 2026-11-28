@@ -43,7 +43,9 @@ class LegacyDatabaseMigrationTests {
             .migrate();
 
     assertThat(result.success).isTrue();
-    assertThat(result.migrationsExecuted).isEqualTo(2);
+    // Every migration (V1 onwards) ran on top of the version-0 baseline.
+    assertThat(result.migrationsExecuted).isGreaterThanOrEqualTo(3);
+    assertThat(result.targetSchemaVersion).isEqualTo(String.valueOf(result.migrationsExecuted));
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM users", Long.class)).isEqualTo(users);
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM availability_slots", Long.class))
         .isEqualTo(slots);
@@ -55,5 +57,6 @@ class LegacyDatabaseMigrationTests {
                     + " 'IDX_SLOTS_ACTIVE_START'",
                 Long.class))
         .isPositive();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM shedlock", Long.class)).isZero();
   }
 }
