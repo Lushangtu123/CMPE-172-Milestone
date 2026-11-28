@@ -25,9 +25,49 @@ Protect this file with `chmod 600 .env.rds-admin`. With Docker running, initiali
 python3 scripts/bootstrap-rds.py --demo-data
 ```
 
-This explicitly opts into inserting the public demo accounts into an empty database. Omit `--demo-data` to initialize the schema without demo users. The script verifies the AWS TLS certificate and hostname, creates the application user with database-scoped privileges and SSL required, and saves generated app credentials to ignored `.env.rds` with mode 600. It never drops tables or resets an existing user's password. The app needs CREATE/INDEX/REFERENCES for its idempotent schema initializers; it has no global database privileges or DROP privilege. Keep the master credentials out of Railway.
+This explicitly opts into inserting the public demo accounts into an empty database. Omit `--demo-data` to initialize the schema without demo users. The script verifies the AWS TLS certificate and hostname, creates the application user with database-scoped privileges and SSL required, and saves generated app credentials to ignored `.env.rds` with mode 600. It never drops tables or resets an existing user's password. The app needs CREATE/INDEX/REFERENCES for its Flyway migrations (see below); it has no global database privileges and no ALTER or DROP privilege. Keep the master credentials out of Railway.
 
 The Docker build downloads AWS's regional public CA bundle and builds `/app/rds-ca.p12`. The `rds` profile uses Connector/J `sslMode=VERIFY_IDENTITY` and UTC database sessions. For another supported US region set `AWS_REGION` when running the truststore script; a Docker build for a different region should use that region's bundle too.
+
+## Database migrations
+
+Flyway owns the schema. Migrations live in `src/main/resources/db/migration/{mysql,h2}` and run at application startup.
+
+- `V1__baseline` is the full schema written as `CREATE TABLE IF NOT EXISTS`.
+- `V2__slot_listing_index` adds `idx_slots_active_start` for the public session list.
+
+**First deploy onto an existing database (created before Flyway).** Flyway sees tables without a history table, records a baseline at version 0, then runs V1 and V2. V1 only reports "table already exists" for each existing table; it changes no existing table and no row. The visible effects are a new `flyway_schema_history` table and the new index. Both need only the CREATE and INDEX privileges the app user already has. This path was tested on MySQL with an account holding exactly the grants above. All rows were preserved, and a second startup reported "Schema is up to date". Take an RDS snapshot before the first deploy anyway.
+
+**Adding a change:** add a new `V<n>__description.sql` for both vendors. Never edit a migration that has already run, because Flyway rejects changed checksums. A migration that needs ALTER or DROP cannot run as the app user; see the next section for the pattern.
+
+### Manual step: TIMESTAMP → DATETIME (before 2038)
+
+MySQL `TIMESTAMP` columns stop at 2038-01-19 03:14:07 UTC. The app user cannot ALTER tables, so this change is not an automatic migration. Run it once with the master credentials, in a quiet period. The tables are small, but each ALTER copies its table and briefly blocks writes.
+
+1. Take a manual RDS snapshot.
+2. Connect as the master user to the `tutorconnect` database. Use UTC for the session, because the conversion reads each TIMESTAMP in the session time zone:
+
+   ```sql
+   SET time_zone = '+00:00';
+   SELECT slot_id, start_time, end_time FROM availability_slots ORDER BY slot_id LIMIT 5;  -- note these
+
+   ALTER TABLE availability_slots MODIFY start_time DATETIME NOT NULL, MODIFY end_time DATETIME NOT NULL;
+   ALTER TABLE appointments MODIFY created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP;
+   ALTER TABLE notification_outbox MODIFY next_attempt_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                                   MODIFY created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP;
+   ALTER TABLE notification_receipts MODIFY received_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP;
+   ALTER TABLE ai_chat_threads MODIFY updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6);
+
+   SELECT slot_id, start_time, end_time FROM availability_slots ORDER BY slot_id LIMIT 5;  -- must match
+   SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = 'tutorconnect' AND DATA_TYPE = 'timestamp' AND TABLE_NAME <> 'flyway_schema_history';  -- expect 0
+   ```
+
+3. No restart is needed. The app already reads and writes these columns as UTC, and its connections force a UTC session, so `CURRENT_TIMESTAMP` defaults stay UTC.
+
+These statements were rehearsed on a copy of the pre-Flyway schema with seeded data. Values were identical before and after, the double-booking guard (`active_slot_id` and its unique key) was unchanged, and the app ran normally afterwards.
+
+New environments still start from the V1 baseline, so they keep `TIMESTAMP` until the same change ships as a migration. When you want them in sync, add it as `V3`. Before deploying it, grant ALTER to the app user (`GRANT ALTER ON tutorconnect.* TO 'tutorconnect'@'%';`); revoke the grant afterwards. On a database already converted by hand, V3's statements leave the columns as they are.
 
 ## Railway backend
 

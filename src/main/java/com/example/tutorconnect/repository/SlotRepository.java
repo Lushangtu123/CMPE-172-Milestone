@@ -1,7 +1,6 @@
 package com.example.tutorconnect.repository;
 
 import com.example.tutorconnect.dto.*;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 import org.springframework.jdbc.core.*;
@@ -64,8 +63,15 @@ public class SlotRepository {
               rs.getObject("end_time", LocalDateTime.class),
               rs.getString("status"));
 
+  /** Open future slots; `from`/`to` (UTC, either may be null) bound the start time. */
   public SlotPage available(
-      Long provider, Long service, LocalDate date, int page, int size, LocalDateTime now) {
+      Long provider,
+      Long service,
+      LocalDateTime from,
+      LocalDateTime to,
+      int page,
+      int size,
+      LocalDateTime now) {
     StringBuilder where =
         new StringBuilder(" WHERE s.active=TRUE AND s.start_time>? AND a.appointment_id IS NULL");
     List<Object> args = new ArrayList<>();
@@ -78,10 +84,13 @@ public class SlotRepository {
       where.append(" AND s.service_id=?");
       args.add(service);
     }
-    if (date != null) {
-      where.append(" AND s.start_time>=? AND s.start_time<?");
-      args.add(date.atStartOfDay());
-      args.add(date.plusDays(1).atStartOfDay());
+    if (from != null) {
+      where.append(" AND s.start_time>=?");
+      args.add(from);
+    }
+    if (to != null) {
+      where.append(" AND s.start_time<?");
+      args.add(to);
     }
     long total =
         jdbc.queryForObject(

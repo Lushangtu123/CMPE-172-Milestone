@@ -58,7 +58,8 @@ export function Badge({ children }: { children: string }) {
  * visitor reads is shown in their own time zone, labelled with its short name.
  * `timeZone` is only passed by tests.
  */
-function utc(raw: string) {
+/** Parse an API time; older responses omit the zone, which is always UTC. */
+export function utc(raw: string) {
   return new Date(raw.endsWith("Z") ? raw : raw + "Z");
 }
 /** The visitor's IANA time zone, e.g. "America/Los_Angeles". */

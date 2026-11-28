@@ -4,8 +4,12 @@ import com.example.tutorconnect.dto.ProviderDto;
 import com.example.tutorconnect.dto.ServiceDto;
 import com.example.tutorconnect.dto.SlotDto;
 import com.example.tutorconnect.dto.SlotPage;
+import com.example.tutorconnect.exception.AppException;
 import com.example.tutorconnect.service.SlotService;
+import java.time.Instant;
 import java.time.LocalDate;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import java.util.List;
 import org.springframework.web.bind.annotation.*;
 
@@ -34,8 +38,16 @@ public class SlotController {
       @RequestParam(required = false) Long providerId,
       @RequestParam(required = false) Long serviceId,
       @RequestParam(required = false) LocalDate date,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+          Instant from,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+          Instant to,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "6") int size) {
-    return slots.available(providerId, serviceId, date, page, size);
+    if (date != null && (from != null || to != null))
+      throw new AppException(HttpStatus.BAD_REQUEST, "Use either date or from/to, not both.");
+    return date != null
+        ? slots.available(providerId, serviceId, date, page, size)
+        : slots.available(providerId, serviceId, from, to, page, size);
   }
 }

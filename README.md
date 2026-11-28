@@ -65,7 +65,7 @@ MySQL also enforces a unique generated `active_slot_id` for `BOOKED` and `COMPLE
 
 Transient lock failures receive at most three attempts, each through a separate transactional bean so the retry gets a fresh transaction. An occupied slot returns `409 Conflict` without retry; exhausted transient failures return `503 Service Unavailable`.
 
-Explore [BookingTransaction](src/main/java/com/example/tutorconnect/service/BookingTransaction.java), [AppointmentService](src/main/java/com/example/tutorconnect/service/AppointmentService.java) and the [MySQL schema](src/main/resources/schema-mysql.sql).
+Explore [BookingTransaction](src/main/java/com/example/tutorconnect/service/BookingTransaction.java), [AppointmentService](src/main/java/com/example/tutorconnect/service/AppointmentService.java) and the [MySQL schema](src/main/resources/db/migration/mysql/V1__baseline.sql) (managed by Flyway; see [migrations](deploy/README.md#database-migrations)).
 
 ### AI proposes an action; the customer authorizes it
 

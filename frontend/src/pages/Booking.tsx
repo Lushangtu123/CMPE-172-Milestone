@@ -10,6 +10,7 @@ import {
   ErrorNotice,
   Loading,
   localZone,
+  utc,
 } from "../components/ui";
 import { BookingSkeleton } from "../components/skeletons";
 import {
@@ -51,8 +52,7 @@ export function Booking() {
   }
   const slot = resource.data;
   const day = slot && dateParts(slot.startTime);
-  const started =
-    slot && new Date(slot.startTime + "Z").getTime() <= Date.now();
+  const started = slot && utc(slot.startTime).getTime() <= Date.now();
   return (
     <>
       <Link className="back-link" to="/sessions" viewTransition>

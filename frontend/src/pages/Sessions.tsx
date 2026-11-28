@@ -13,16 +13,35 @@ import {
 
 const FILTERS = ["providerId", "serviceId", "date"] as const;
 
-/** YYYY-MM-DD in UTC, `offset` days from today (the API filters by UTC day). */
-function utcDay(offset = 0) {
-  return new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+/** YYYY-MM-DD for the visitor's own calendar day, `offset` days from today. */
+function localDay(offset = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/**
+ * The page URL keeps a readable local `date`; the API gets that day as an instant range
+ * [local midnight, next local midnight), so "Today" means the visitor's today.
+ */
+function apiQuery(params: URLSearchParams) {
+  const query = new URLSearchParams(params);
+  const date = query.get("date");
+  if (date) {
+    const [y, m, d] = date.split("-").map(Number);
+    query.delete("date");
+    query.set("from", new Date(y, m - 1, d).toISOString());
+    query.set("to", new Date(y, m - 1, d + 1).toISOString());
+  }
+  return query.toString();
 }
 
 export function Sessions() {
   const [params, setParams] = useSearchParams();
   const { account } = useAuth();
   const catalog = useResource<Catalog>("/api/catalog");
-  const slots = useResource<SlotPage>("/api/slots?" + params.toString(), {
+  const slots = useResource<SlotPage>("/api/slots?" + apiQuery(params), {
     keepPrevious: true,
   });
 
@@ -30,8 +49,8 @@ export function Sessions() {
   const serviceId = params.get("serviceId") ?? "";
   const date = params.get("date") ?? "";
   const filtered = FILTERS.some((key) => params.get(key));
-  const today = utcDay();
-  const tomorrow = utcDay(1);
+  const today = localDay();
+  const tomorrow = localDay(1);
 
   const services = (catalog.data?.services ?? []).filter(
     (s) => !providerId || String(s.providerId) === providerId,
@@ -95,7 +114,7 @@ export function Sessions() {
           </div>
           <div className="filter-field">
             <span className="filter-label" id="day-label">
-              Day · UTC
+              Day
             </span>
             <div className="chip-row" role="group" aria-labelledby="day-label">
               <button
@@ -130,7 +149,7 @@ export function Sessions() {
                     ? " is-active"
                     : "")
                 }
-                aria-label="Pick a date (UTC)"
+                aria-label="Pick a date"
                 value={date}
                 onChange={(e) => update({ date: e.target.value })}
               />

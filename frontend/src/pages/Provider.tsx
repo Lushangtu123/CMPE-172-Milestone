@@ -9,6 +9,7 @@ import {
   Empty,
   ErrorNotice,
   localZone,
+  utc,
 } from "../components/ui";
 import { AppointmentListSkeleton, ListSkeleton } from "../components/skeletons";
 import { ArrowUpRightIcon, SparkleIcon } from "../components/icons";
@@ -185,7 +186,7 @@ export function ProviderWorkspace() {
                   </div>
                   <Badge>{s.status}</Badge>
                   {s.status === "OPEN" &&
-                    new Date(s.startTime + "Z").getTime() > Date.now() && (
+                    utc(s.startTime).getTime() > Date.now() && (
                       <button
                         className="text-button danger-text"
                         disabled={busy}

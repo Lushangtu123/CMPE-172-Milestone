@@ -20,14 +20,43 @@ public class SlotService {
     this.appointments = appointments;
   }
 
+  /** Filter by a UTC calendar day (server-rendered pages and AI tools). */
   public SlotPage available(Long provider, Long service, LocalDate date, int page, int size) {
+    return date == null
+        ? available(provider, service, null, null, page, size)
+        : available(
+            provider,
+            service,
+            date.atStartOfDay().toInstant(ZoneOffset.UTC),
+            date.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC),
+            page,
+            size);
+  }
+
+  /**
+   * Filter by an instant range, so clients can ask for "the visitor's local day". The range is
+   * half-open [from, to) and limited to 31 days.
+   */
+  public SlotPage available(
+      Long provider, Long service, Instant from, Instant to, int page, int size) {
+    if (from != null && to != null && !from.isBefore(to))
+      throw new AppException(BAD_REQUEST, "The start of the range must be before its end.");
+    if (from != null && to != null && Duration.between(from, to).toDays() > 31)
+      throw new AppException(BAD_REQUEST, "The time range can be at most 31 days.");
     if (page < 0
         || size < 1
         || size > 100
         || provider != null && provider <= 0
         || service != null && service <= 0)
       throw new AppException(BAD_REQUEST, "Invalid filter or pagination.");
-    return slots.available(provider, service, date, page, size, LocalDateTime.now(ZoneOffset.UTC));
+    return slots.available(
+        provider,
+        service,
+        from == null ? null : LocalDateTime.ofInstant(from, ZoneOffset.UTC),
+        to == null ? null : LocalDateTime.ofInstant(to, ZoneOffset.UTC),
+        page,
+        size,
+        LocalDateTime.now(ZoneOffset.UTC));
   }
 
   public List<ProviderDto> providers() {
