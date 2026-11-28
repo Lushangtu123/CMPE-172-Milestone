@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useResource } from "../lib/useResource";
 import type { SlotPage } from "../lib/types";
 import { dateParts, ErrorNotice } from "../components/ui";
+import { ArrowUpRightIcon, SparkleIcon } from "../components/icons";
 
 export function Home() {
   const info = useResource<{
@@ -31,11 +32,11 @@ export function Home() {
             someone who can help you move forward.
           </p>
           <div className="actions">
-            <Link to="/sessions" className="button">
-              Find your session <span>↗</span>
+            <Link to="/sessions" className="button" viewTransition>
+              Find your session <ArrowUpRightIcon />
             </Link>
-            <Link to="/assistant" className="text-link">
-              Meet your AI assistant <span>✦</span>
+            <Link to="/assistant" className="text-link" viewTransition>
+              Meet your AI assistant <SparkleIcon />
             </Link>
           </div>
           <p className="hero-note">
@@ -45,7 +46,7 @@ export function Home() {
         <div className="hero-board">
           <div className="board-heading">
             <span>MAKE ROOM FOR PROGRESS</span>
-            <span>↗</span>
+            <ArrowUpRightIcon />
           </div>
           <div className="board-title">
             Good questions.
@@ -66,7 +67,7 @@ export function Home() {
                   <span>
                     {date.month}
                     <br />
-                    {date.time} UTC
+                    {date.time}
                   </span>
                 </div>
                 <h3>{slot.serviceName}</h3>
@@ -75,10 +76,11 @@ export function Home() {
                 </p>
                 <Link
                   to={`/book/${slot.slotId}`}
+                  viewTransition
                   className="round-link"
                   aria-label={`View ${slot.serviceName}`}
                 >
-                  ↗
+                  <ArrowUpRightIcon />
                 </Link>
               </>
             ) : (
@@ -116,9 +118,7 @@ export function Home() {
           <p className="eyebrow">FROM “I’M STUCK” TO “I GET IT”</p>
           <h2>
             Small steps.
-            <br />
-            {" "}
-            <em>Lasting confidence.</em>
+            <br /> <em>Lasting confidence.</em>
           </h2>
         </div>
         <div className="learning-steps">

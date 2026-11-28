@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import { ArrowUpRightIcon } from "./icons";
 
 export function ErrorNotice({
   message,
@@ -38,7 +39,7 @@ export function Empty({
   return (
     <div className="empty">
       <span className="empty-symbol" aria-hidden="true">
-        {icon ?? "↗"}
+        {icon ?? <ArrowUpRightIcon />}
       </span>
       <h2>{title}</h2>
       {children}
@@ -52,15 +53,29 @@ export function Badge({ children }: { children: string }) {
     </span>
   );
 }
-export function dateTime(raw: string) {
-  return new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "UTC",
-  }).format(new Date(raw.endsWith("Z") ? raw : raw + "Z"));
-}
+/*
+ * The API stores and returns times in UTC without a zone suffix. Everything the
+ * visitor reads is shown in their own time zone, labelled with its short name.
+ * `timeZone` is only passed by tests.
+ */
 function utc(raw: string) {
   return new Date(raw.endsWith("Z") ? raw : raw + "Z");
+}
+/** The visitor's IANA time zone, e.g. "America/Los_Angeles". */
+export function localZone() {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+/** "Nov 29, 2026, 10:15 AM PST" */
+export function dateTime(raw: string, timeZone?: string) {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+    timeZone,
+  }).format(utc(raw));
 }
 /** "Starts in 3 hours" style label, or null once the time has passed. */
 export function startsIn(raw: string, now = Date.now()) {
@@ -108,23 +123,15 @@ export function downloadCalendarEvent(event: {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
-export function dateParts(raw: string) {
-  const date = new Date(raw.endsWith("Z") ? raw : raw + "Z");
+export function dateParts(raw: string, timeZone?: string) {
+  const date = utc(raw);
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("en-US", { ...options, timeZone }).format(date);
   return {
-    month: date.toLocaleDateString("en-US", {
-      month: "short",
-      timeZone: "UTC",
-    }),
-    day: date.getUTCDate(),
-    time: date.toLocaleTimeString("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-      timeZone: "UTC",
-    }),
-    weekday: date.toLocaleDateString("en-US", {
-      weekday: "long",
-      timeZone: "UTC",
-    }),
+    month: part({ month: "short" }),
+    day: Number(part({ day: "numeric" })),
+    time: part({ hour: "numeric", minute: "2-digit", timeZoneName: "short" }),
+    weekday: part({ weekday: "long" }),
   };
 }
 export function ConfirmDialog({

@@ -2,7 +2,14 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useResource } from "../lib/useResource";
 import { useAuth } from "../lib/auth";
 import type { Catalog, SlotPage } from "../lib/types";
-import { dateParts, Empty, ErrorNotice, Loading } from "../components/ui";
+import { dateParts, Empty, ErrorNotice } from "../components/ui";
+import { SessionGridSkeleton } from "../components/skeletons";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ArrowUpRightIcon,
+  SearchIcon,
+} from "../components/icons";
 
 const FILTERS = ["providerId", "serviceId", "date"] as const;
 
@@ -15,7 +22,9 @@ export function Sessions() {
   const [params, setParams] = useSearchParams();
   const { account } = useAuth();
   const catalog = useResource<Catalog>("/api/catalog");
-  const slots = useResource<SlotPage>("/api/slots?" + params.toString());
+  const slots = useResource<SlotPage>("/api/slots?" + params.toString(), {
+    keepPrevious: true,
+  });
 
   const providerId = params.get("providerId") ?? "";
   const serviceId = params.get("serviceId") ?? "";
@@ -179,13 +188,16 @@ export function Sessions() {
             Clear filters
           </button>
         ) : (
-          <span>ALL TIMES IN UTC</span>
+          <span>TIMES IN YOUR TIME ZONE</span>
         )}
       </div>
-      {slots.loading ? (
-        <Loading />
+      {slots.loading && !slots.data ? (
+        <SessionGridSkeleton />
       ) : slots.data?.items.length ? (
-        <div className="session-grid">
+        <div
+          className={"session-grid" + (slots.loading ? " is-refreshing" : "")}
+          aria-busy={slots.loading}
+        >
           {slots.data.items.map((slot) => {
             const day = dateParts(slot.startTime);
             const canBook = account?.role !== "PROVIDER";
@@ -202,10 +214,14 @@ export function Sessions() {
                 </div>
                 <h3>
                   {canBook ? (
-                    <Link className="card-link" to={`/book/${slot.slotId}`}>
+                    <Link
+                      className="card-link"
+                      to={`/book/${slot.slotId}`}
+                      viewTransition
+                    >
                       {slot.serviceName}
                       <span className="sr-only">
-                        , {day.weekday} {day.month} {day.day}, {day.time} UTC
+                        , {day.weekday} {day.month} {day.day}, {day.time}
                       </span>
                     </Link>
                   ) : (
@@ -232,11 +248,11 @@ export function Sessions() {
                   </div>
                   <div className="slot-time">
                     <strong>{day.weekday}</strong>
-                    <span>{day.time} UTC</span>
+                    <span>{day.time}</span>
                   </div>
                   {canBook && (
                     <span className="round-arrow" aria-hidden="true">
-                      ↗
+                      <ArrowUpRightIcon />
                     </span>
                   )}
                 </div>
@@ -245,8 +261,9 @@ export function Sessions() {
           })}
         </div>
       ) : (
-        !slots.error && (
-          <Empty title="Let’s try another time.">
+        !slots.error &&
+        !slots.loading && (
+          <Empty title="Let’s try another time." icon={<SearchIcon />}>
             <p>
               No sessions match these filters. Try another tutor, subject, or
               day.
@@ -264,7 +281,7 @@ export function Sessions() {
             disabled={slots.data.page === 0 || slots.loading}
             onClick={() => page(slots.data!.page - 1)}
           >
-            ← Previous
+            <ArrowLeftIcon /> Previous
           </button>
           <span>
             Page {slots.data.page + 1} of{" "}
@@ -278,7 +295,7 @@ export function Sessions() {
             }
             onClick={() => page(slots.data!.page + 1)}
           >
-            Next →
+            Next <ArrowRightIcon />
           </button>
         </nav>
       )}

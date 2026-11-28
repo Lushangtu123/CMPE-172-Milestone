@@ -63,11 +63,11 @@
   /* Type */
   --sans: "DM Sans", "Trebuchet MS", sans-serif;
   --serif: "DM Serif Display", Georgia, serif;
-  --text-2xs: 0.625rem; /* 10px: eyebrows, captions (floor for readable text) */
-  --text-xs: 0.6875rem; /* 11px */
-  --text-sm: 0.75rem; /* 12px */
-  --text-md: 0.8125rem; /* 13px */
-  --text-base: 0.875rem; /* 14px */
+  --text-2xs: 0.6875rem; /* 11px: eyebrows, captions (floor for readable text) */
+  --text-xs: 0.75rem; /* 12px */
+  --text-sm: 0.8125rem; /* 13px */
+  --text-md: 0.875rem; /* 14px */
+  --text-base: 0.9375rem; /* 15px */
   --text-lg: 1rem; /* 16px */
   --text-xl: 1.125rem; /* 18px */
 
@@ -2933,6 +2933,201 @@ dialog .actions {
 .tab-bar button:hover:not(:disabled) {
   background: transparent;
   color: var(--ink);
+}
+
+/* ---------- Icons inside text, buttons and decorative slots ---------- */
+.icon {
+  width: 1.15em;
+  height: 1.15em;
+}
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.board-heading .icon {
+  width: 26px;
+  height: 26px;
+}
+/* Desktop nav hides its tab-bar icons, but keeps the small assistant sparkle. */
+.main-nav .tiny-star .icon {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  vertical-align: -2px;
+}
+.round-arrow .icon,
+.round-link .icon {
+  width: 20px;
+  height: 20px;
+}
+.welcome-star .icon {
+  width: 1em;
+  height: 1em;
+}
+.text-button .icon {
+  display: inline-block;
+  vertical-align: -0.2em;
+}
+.chat-sidebar .sidebar-close .icon,
+.toast-close .icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------- Skeleton placeholders ---------- */
+.skeleton {
+  display: block;
+  border-radius: var(--radius-xs);
+  background: linear-gradient(
+    90deg,
+    var(--tint-2) 0%,
+    var(--tint-1) 50%,
+    var(--tint-2) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+.skeleton-card {
+  gap: 12px;
+}
+.skeleton-card .session-top {
+  margin-bottom: 6px;
+}
+.skeleton-circle {
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.skeleton-round {
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+}
+.skeleton-tile {
+  width: 47px;
+  height: 56px;
+  flex-shrink: 0;
+}
+.skeleton-stack {
+  display: grid;
+  gap: 12px;
+}
+.skeleton-line-row {
+  display: grid;
+  gap: 8px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+.session-grid {
+  transition: opacity 0.2s;
+}
+.session-grid.is-refreshing {
+  opacity: 0.55;
+}
+
+/* ---------- Toasts ---------- */
+.toast-region {
+  position: fixed;
+  right: 24px;
+  bottom: calc(24px + var(--bottom-nav-h));
+  z-index: 50;
+  display: grid;
+  gap: 10px;
+  width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--text-md);
+  line-height: 1.45;
+  animation: toast-in 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.toast-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--success-bg);
+  color: var(--success-ink);
+}
+.toast.error .toast-icon {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.toast-icon .icon {
+  width: 16px;
+  height: 16px;
+}
+.toast-message {
+  flex: 1;
+}
+.toast-close {
+  color: var(--muted);
+  border-radius: 50%;
+}
+.toast-close:hover:not(:disabled) {
+  background: var(--tint-2);
+  color: var(--ink);
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+@media (max-width: 580px) {
+  .toast-region {
+    right: 16px;
+    left: 16px;
+    width: auto;
+    bottom: calc(12px + var(--bottom-nav-h));
+  }
+}
+
+/* ---------- Page transitions (View Transitions API) ---------- */
+.site-header {
+  view-transition-name: site-header;
+}
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) {
+    animation: vt-out 0.14s ease-in both;
+  }
+  ::view-transition-new(root) {
+    animation: vt-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}
+@keyframes vt-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 
 /* ---------- Icons, theme toggle, navigation ---------- */

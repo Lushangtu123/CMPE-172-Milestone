@@ -18,3 +18,21 @@ describe("startsIn", () => {
     expect(startsIn("2026-11-28T13:00:00Z", now)).toBe("Starts in 1 hour");
   });
 });
+
+describe("local time formatting", () => {
+  it("shows API times in the requested zone with its name", async () => {
+    const { dateTime, dateParts } = await import("./ui");
+    expect(dateTime("2026-11-30T18:15:00", "America/Los_Angeles")).toBe(
+      "Nov 30, 2026, 10:15 AM PST",
+    );
+    expect(dateParts("2026-11-30T02:00:00", "America/New_York")).toEqual({
+      month: "Nov",
+      day: 29,
+      time: "9:00 PM EST",
+      weekday: "Sunday",
+    });
+    expect(dateTime("2026-11-30T18:15:00Z", "UTC")).toBe(
+      "Nov 30, 2026, 6:15 PM UTC",
+    );
+  });
+});

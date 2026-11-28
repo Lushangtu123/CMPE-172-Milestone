@@ -3,11 +3,14 @@ import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api, getSession } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { ErrorNotice } from "../components/ui";
+import { ArrowUpRightIcon } from "../components/icons";
+import { useToast } from "../components/toast";
 
 export function SignIn() {
   const { account, refresh } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   if (account)
@@ -31,6 +34,7 @@ export function SignIn() {
         },
       });
       const user = await refresh();
+      if (user) toast(`Welcome back, ${user.name.split(" ")[0]}.`);
       const from = location.state?.from;
       navigate(
         typeof from === "string" &&
@@ -40,7 +44,7 @@ export function SignIn() {
           : user?.role === "PROVIDER"
             ? "/provider"
             : "/sessions",
-        { replace: true },
+        { replace: true, viewTransition: true },
       );
     } catch (e) {
       setError((e as Error).message);
@@ -90,7 +94,7 @@ export function SignIn() {
             required
           />
           <button className="full" disabled={busy}>
-            {busy ? "Signing in…" : "Sign in"} <span>↗</span>
+            {busy ? "Signing in…" : "Sign in"} <ArrowUpRightIcon />
           </button>
         </form>
         <details className="demo">

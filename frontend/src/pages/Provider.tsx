@@ -8,28 +8,42 @@ import {
   dateTime,
   Empty,
   ErrorNotice,
-  Loading,
+  localZone,
 } from "../components/ui";
+import { AppointmentListSkeleton, ListSkeleton } from "../components/skeletons";
+import { ArrowUpRightIcon, SparkleIcon } from "../components/icons";
+import { useToast } from "../components/toast";
+
+/** A Date as the value a datetime-local input expects, in the visitor's zone. */
+function localInputValue(date: Date) {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16);
+}
 import { AppointmentRows } from "./Appointments";
 
 export function ProviderWorkspace() {
   const services = useResource<Service[]>("/api/provider/services");
-  const slots = useResource<Slot[]>("/api/provider/slots");
+  const slots = useResource<Slot[]>("/api/provider/slots", {
+    keepPrevious: true,
+  });
+  const toast = useToast();
   const appointments = useResource<Appointment[]>("/api/provider/appointments");
   const [serviceId, setServiceId] = useState("");
   const [start, setStart] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [remove, setRemove] = useState<Slot | null>(null);
   const [reminding, setReminding] = useState(false);
   const [reminderMessage, setReminderMessage] = useState("");
   const [reminderError, setReminderError] = useState("");
   const service = services.data?.find((s) => String(s.serviceId) === serviceId);
+  // The input holds local wall-clock time; the API expects UTC.
+  const startUtc = start ? new Date(start).toISOString().slice(0, 16) : "";
   const end =
-    start && service
+    startUtc && service
       ? new Date(
-          new Date(start + "Z").getTime() + service.durationMinutes * 60000,
+          new Date(startUtc + "Z").getTime() + service.durationMinutes * 60000,
         )
           .toISOString()
           .slice(0, 16)
@@ -39,13 +53,12 @@ export function ProviderWorkspace() {
     if (!end) return;
     setBusy(true);
     setError("");
-    setNotice("");
     try {
       await api("/api/provider/slots", {
-        data: { serviceId, startTime: start, endTime: end },
+        data: { serviceId, startTime: startUtc, endTime: end },
       });
       setStart("");
-      setNotice("Your availability is published.");
+      toast("Your availability is published.");
       slots.reload();
     } catch (e) {
       setError((e as Error).message);
@@ -63,7 +76,7 @@ export function ProviderWorkspace() {
       });
       setRemove(null);
       slots.reload();
-      setNotice("Availability removed.");
+      toast("Availability removed.");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -121,21 +134,21 @@ export function ProviderWorkspace() {
                 </option>
               ))}
             </select>
-            <label htmlFor="slot-start">Start date & time · UTC</label>
+            <label htmlFor="slot-start">
+              Start date & time · {localZone()}
+            </label>
             <input
               id="slot-start"
               type="datetime-local"
               value={start}
               onChange={(e) => setStart(e.target.value)}
-              min={new Date().toISOString().slice(0, 16)}
+              min={localInputValue(new Date())}
               required
             />
             <div className="end-preview">
               <span>Ends at</span>
               <strong>
-                {end
-                  ? dateTime(end) + " UTC"
-                  : "Choose a subject and start time"}
+                {end ? dateTime(end) : "Choose a subject and start time"}
               </strong>
             </div>
             <p className="muted">
@@ -143,31 +156,32 @@ export function ProviderWorkspace() {
               another session.
             </p>
             <button className="full" disabled={busy || !end}>
-              {busy ? "Saving…" : "Publish availability ↗"}
+              {busy ? (
+                "Saving…"
+              ) : (
+                <>
+                  Publish availability <ArrowUpRightIcon />
+                </>
+              )}
             </button>
           </form>
         </section>
         <section>
           <div className="section-caption">
             <h2>Your availability</h2>
-            <span>UTC</span>
+            <span>YOUR TIME ZONE</span>
           </div>
           <ErrorNotice message={slots.error} retry={slots.reload} />
           {!remove && <ErrorNotice message={error} />}{" "}
-          {notice && (
-            <p className="notice" role="status">
-              {notice}
-            </p>
-          )}
-          {slots.loading ? (
-            <Loading />
+          {slots.loading && !slots.data ? (
+            <ListSkeleton />
           ) : slots.data?.length ? (
             <div className="availability-list">
               {slots.data.map((s) => (
                 <article key={s.slotId}>
                   <div>
                     <h3>{s.serviceName}</h3>
-                    <p>{dateTime(s.startTime)} UTC</p>
+                    <p>{dateTime(s.startTime)}</p>
                   </div>
                   <Badge>{s.status}</Badge>
                   {s.status === "OPEN" &&
@@ -204,7 +218,13 @@ export function ProviderWorkspace() {
           </p>
         </div>
         <button className="secondary" disabled={reminding} onClick={remind}>
-          {reminding ? "Preparing reminders…" : "Prepare reminders ✦"}
+          {reminding ? (
+            "Preparing reminders…"
+          ) : (
+            <>
+              Prepare reminders <SparkleIcon />
+            </>
+          )}
         </button>
         <ErrorNotice message={reminderError} />
         {reminderMessage && (
@@ -220,7 +240,7 @@ export function ProviderWorkspace() {
         </div>
         <ErrorNotice message={appointments.error} retry={appointments.reload} />
         {appointments.loading ? (
-          <Loading />
+          <AppointmentListSkeleton />
         ) : appointments.data?.length ? (
           <AppointmentRows items={appointments.data} provider />
         ) : (
@@ -240,7 +260,7 @@ export function ProviderWorkspace() {
           <p>
             {remove.serviceName}
             <br />
-            {dateTime(remove.startTime)} UTC
+            {dateTime(remove.startTime)}
           </p>
           <p className="muted">
             This time will no longer appear in available sessions.

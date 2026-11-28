@@ -9,7 +9,15 @@ import {
   dateTime,
   ErrorNotice,
   Loading,
+  localZone,
 } from "../components/ui";
+import { BookingSkeleton } from "../components/skeletons";
+import {
+  ArrowLeftIcon,
+  ArrowUpRightIcon,
+  CheckIcon,
+  SparkleIcon,
+} from "../components/icons";
 
 export function Booking() {
   const { id } = useParams();
@@ -31,7 +39,10 @@ export function Booking() {
           },
         },
       );
-      navigate(`/appointments/${result.appointmentId}`, { replace: true });
+      navigate(`/appointments/${result.appointmentId}`, {
+        replace: true,
+        viewTransition: true,
+      });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -44,11 +55,11 @@ export function Booking() {
     slot && new Date(slot.startTime + "Z").getTime() <= Date.now();
   return (
     <>
-      <Link className="back-link" to="/sessions">
-        ← Back to sessions
+      <Link className="back-link" to="/sessions" viewTransition>
+        <ArrowLeftIcon /> Back to sessions
       </Link>
       <ErrorNotice message={resource.error} retry={resource.reload} />
-      {resource.loading && <Loading />}
+      {resource.loading && <BookingSkeleton />}
       {slot && day && (
         <section className="booking-layout">
           <div className="booking-main">
@@ -80,7 +91,7 @@ export function Booking() {
                 Plans change? Cancel from My appointments any time before the
                 session starts.
               </li>
-              <li>All times are shown in UTC.</li>
+              <li>Times are shown in your time zone ({localZone()}).</li>
             </ul>
           </section>
           <aside className="panel booking-summary" aria-label="Booking summary">
@@ -92,7 +103,7 @@ export function Booking() {
               </div>
               <div>
                 <strong>{day.weekday}</strong>
-                <span>{day.time} UTC</span>
+                <span>{day.time}</span>
               </div>
             </div>
             <dl className="details-list">
@@ -102,11 +113,11 @@ export function Booking() {
               </div>
               <div>
                 <dt>Starts</dt>
-                <dd>{dateTime(slot.startTime)} UTC</dd>
+                <dd>{dateTime(slot.startTime)}</dd>
               </div>
               <div>
                 <dt>Ends</dt>
-                <dd>{dateTime(slot.endTime)} UTC</dd>
+                <dd>{dateTime(slot.endTime)}</dd>
               </div>
               <div>
                 <dt>Duration</dt>
@@ -119,11 +130,15 @@ export function Booking() {
               disabled={busy || slot.status !== "OPEN" || Boolean(started)}
               onClick={book}
             >
-              {busy
-                ? "Reserving your session…"
-                : slot.status === "OPEN" && !started
-                  ? "Confirm booking ↗"
-                  : "Session unavailable"}
+              {busy ? (
+                "Reserving your session…"
+              ) : slot.status === "OPEN" && !started ? (
+                <>
+                  Confirm booking <ArrowUpRightIcon />
+                </>
+              ) : (
+                "Session unavailable"
+              )}
             </button>
             <Link to="/sessions" className="cancel-link">
               Choose another session
@@ -144,7 +159,7 @@ export function Confirmation() {
       {resource.data && (
         <>
           <span className="success-seal" aria-hidden="true">
-            ✓
+            <CheckIcon />
           </span>
           <p className="eyebrow">APPOINTMENT #{resource.data.appointmentId}</p>
           <h1>
@@ -166,14 +181,14 @@ export function Confirmation() {
           <h2>{resource.data.serviceName}</h2>
           <p>with {resource.data.providerName}</p>
           <p className="confirmation-time">
-            {dateTime(resource.data.startTime)} UTC
+            {dateTime(resource.data.startTime)}
           </p>
           <div className="actions">
-            <Link className="button" to="/appointments">
-              My appointments ↗
+            <Link className="button" to="/appointments" viewTransition>
+              My appointments <ArrowUpRightIcon />
             </Link>
-            <Link className="secondary button" to="/assistant">
-              Ask the assistant ✦
+            <Link className="secondary button" to="/assistant" viewTransition>
+              Ask the assistant <SparkleIcon />
             </Link>
           </div>
         </>

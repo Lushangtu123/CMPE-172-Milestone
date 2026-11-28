@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 
-export function useResource<T>(url: string) {
+/**
+ * Fetch `url` and refetch when it changes. With `keepPrevious`, the last result
+ * stays visible while the next one loads (e.g. while filters change).
+ */
+export function useResource<T>(
+  url: string,
+  { keepPrevious = false }: { keepPrevious?: boolean } = {},
+) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -10,7 +17,7 @@ export function useResource<T>(url: string) {
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    setData(undefined);
+    if (!keepPrevious) setData(undefined);
     api<T>(url, { signal: controller.signal })
       .then((value) => {
         if (!controller.signal.aborted) setData(value);
@@ -22,6 +29,6 @@ export function useResource<T>(url: string) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [url, revision]);
+  }, [url, revision, keepPrevious]);
   return { data, error, loading, reload: () => setRevision((v) => v + 1) };
 }

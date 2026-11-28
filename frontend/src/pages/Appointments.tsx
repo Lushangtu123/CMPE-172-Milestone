@@ -11,10 +11,15 @@ import {
   downloadCalendarEvent,
   Empty,
   ErrorNotice,
-  Loading,
   startsIn,
 } from "../components/ui";
-import { CalendarIcon } from "../components/icons";
+import {
+  ArrowUpRightIcon,
+  CalendarIcon,
+  SparkleIcon,
+} from "../components/icons";
+import { AppointmentListSkeleton } from "../components/skeletons";
+import { useToast } from "../components/toast";
 
 export function AppointmentRows({
   items,
@@ -44,7 +49,7 @@ export function AppointmentRows({
               <h3>{item.serviceName}</h3>
               <p>
                 {provider ? item.customerName : item.providerName}{" "}
-                <span>·</span> {dateTime(item.startTime)} UTC
+                <span>·</span> {dateTime(item.startTime)}
               </p>
               {countdown && <span className="countdown">{countdown}</span>}
             </div>
@@ -83,7 +88,10 @@ export function AppointmentRows({
   );
 }
 export function Appointments() {
-  const resource = useResource<Appointment[]>("/api/customer/appointments");
+  const resource = useResource<Appointment[]>("/api/customer/appointments", {
+    keepPrevious: true,
+  });
+  const toast = useToast();
   const [tab, setTab] = useState("upcoming");
   const [cancel, setCancel] = useState<Appointment | null>(null);
   const [busy, setBusy] = useState(false);
@@ -100,6 +108,7 @@ export function Appointments() {
       });
       setCancel(null);
       resource.reload();
+      toast(`${cancel.serviceName} is cancelled. The time is open again.`);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -117,8 +126,8 @@ export function Appointments() {
             Upcoming sessions, past visits, and anything you cancelled.
           </p>
         </div>
-        <Link className="button" to="/sessions">
-          Book a session <span>↗</span>
+        <Link className="button" to="/sessions" viewTransition>
+          Book a session <ArrowUpRightIcon />
         </Link>
       </section>
       <div className="tab-bar" role="group" aria-label="Appointment filter">
@@ -139,8 +148,8 @@ export function Appointments() {
       </div>
       <ErrorNotice message={resource.error} retry={resource.reload} />
       {!cancel && <ErrorNotice message={error} />}
-      {resource.loading ? (
-        <Loading />
+      {resource.loading && !resource.data ? (
+        <AppointmentListSkeleton />
       ) : (tab === "upcoming" ? upcoming : history).length ? (
         <AppointmentRows
           items={tab === "upcoming" ? upcoming : history}
@@ -165,12 +174,16 @@ export function Appointments() {
                 : "Your completed and cancelled sessions will appear here."}
             </p>
             <div className="actions empty-actions">
-              <Link className="button" to="/sessions">
-                Explore sessions ↗
+              <Link className="button" to="/sessions" viewTransition>
+                Explore sessions <ArrowUpRightIcon />
               </Link>
               {tab === "upcoming" && (
-                <Link className="button secondary" to="/assistant">
-                  Ask the assistant ✦
+                <Link
+                  className="button secondary"
+                  to="/assistant"
+                  viewTransition
+                >
+                  Ask the assistant <SparkleIcon />
                 </Link>
               )}
             </div>
@@ -188,7 +201,7 @@ export function Appointments() {
           <p>
             {cancel.serviceName} with {cancel.providerName}
             <br />
-            {dateTime(cancel.startTime)} UTC
+            {dateTime(cancel.startTime)}
           </p>
           <p className="muted">
             Your appointment stays in your history. The time becomes available

@@ -8,8 +8,10 @@ import {
 } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { useTheme } from "../lib/theme";
-import { ErrorNotice } from "./ui";
+import { ErrorNotice, localZone } from "./ui";
+import { useToast } from "./toast";
 import {
+  ArrowUpRightIcon,
   BriefcaseIcon,
   CalendarIcon,
   HomeIcon,
@@ -31,6 +33,7 @@ function NavLabel({ full, short }: { full: string; short: string }) {
 export function Layout() {
   const { account, logout } = useAuth();
   const { theme, toggle } = useTheme();
+  const toast = useToast();
   const location = useLocation();
   const navigate = useNavigate();
   const [error, setError] = useState("");
@@ -43,7 +46,8 @@ export function Layout() {
     setBusy(true);
     try {
       await logout();
-      navigate("/sign-in");
+      toast("You’re signed out. See you soon.");
+      navigate("/sign-in", { viewTransition: true });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -56,36 +60,41 @@ export function Layout() {
         Skip to content
       </a>
       <header className="site-header">
-        <Link className="brand" to="/" aria-label="TutorConnect home">
+        <Link
+          className="brand"
+          to="/"
+          viewTransition
+          aria-label="TutorConnect home"
+        >
           <span className="brand-mark">t.</span>TutorConnect
           <span className="brand-dot">®</span>
         </Link>
         <nav aria-label="Main navigation" className="main-nav">
-          <NavLink to="/" end className="nav-home">
+          <NavLink viewTransition to="/" end className="nav-home">
             <HomeIcon />
             <NavLabel full="Home" short="Home" />
           </NavLink>
-          <NavLink to="/sessions">
+          <NavLink viewTransition to="/sessions">
             <SearchIcon />
             <NavLabel full="Find a session" short="Sessions" />
           </NavLink>
           {account?.role === "CUSTOMER" && (
             <>
-              <NavLink to="/appointments">
+              <NavLink viewTransition to="/appointments">
                 <CalendarIcon />
                 <NavLabel full="My appointments" short="Appointments" />
               </NavLink>
-              <NavLink to="/assistant">
+              <NavLink viewTransition to="/assistant">
                 <SparkleIcon />
                 <NavLabel full="AI assistant" short="Assistant" />
                 <span className="tiny-star" aria-hidden="true">
-                  ✦
+                  <SparkleIcon />
                 </span>
               </NavLink>
             </>
           )}
           {account?.role === "PROVIDER" && (
-            <NavLink to="/provider">
+            <NavLink viewTransition to="/provider">
               <BriefcaseIcon />
               <NavLabel full="Tutor workspace" short="Workspace" />
             </NavLink>
@@ -117,8 +126,8 @@ export function Layout() {
               </button>
             </>
           ) : (
-            <Link className="button small" to="/sign-in">
-              Sign in <span>↗</span>
+            <Link className="button small" to="/sign-in" viewTransition>
+              Sign in <ArrowUpRightIcon />
             </Link>
           )}
         </div>
@@ -136,7 +145,9 @@ export function Layout() {
       {location.pathname !== "/assistant" && (
         <footer className="site-footer">
           <span>LEARN WITH PURPOSE.</span>
-          <span>TutorConnect · All appointment times are UTC</span>
+          <span>
+            TutorConnect · Times shown in your time zone ({localZone()})
+          </span>
         </footer>
       )}
     </>

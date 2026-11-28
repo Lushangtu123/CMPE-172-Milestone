@@ -5,6 +5,14 @@ import { useAuth } from "../lib/auth";
 import { useResource } from "../lib/useResource";
 import type { Conversation, HistoryPage, Transcript, Turn } from "../lib/types";
 import { dateTime, Empty, ErrorNotice, Loading } from "../components/ui";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ArrowUpRightIcon,
+  CloseIcon,
+  PlusIcon,
+  SparkleIcon,
+} from "../components/icons";
 
 function Messages({ messages }: { messages: Turn[] }) {
   return (
@@ -12,7 +20,7 @@ function Messages({ messages }: { messages: Turn[] }) {
       {messages.map((message, index) => (
         <article key={index} className={`message ${message.role}`}>
           <span className="message-avatar" aria-hidden="true">
-            {message.role === "assistant" ? "✦" : "Y"}
+            {message.role === "assistant" ? <SparkleIcon /> : "Y"}
           </span>
           <div>
             <span className="message-author">
@@ -44,7 +52,7 @@ function Archive({ id, onBack }: { id: number; onBack: () => void }) {
       <div className="archive-banner">
         <span>Saved conversation · Read only</span>
         <button className="text-button" onClick={onBack}>
-          Back to current chat ↗
+          Back to current chat <ArrowUpRightIcon />
         </button>
       </div>
       <div className="chat-scroll">
@@ -56,7 +64,7 @@ function Archive({ id, onBack }: { id: number; onBack: () => void }) {
             <>
               <div className="archive-title">
                 <p className="eyebrow">
-                  {dateTime(transcript.data.thread.updatedAt)} UTC
+                  {dateTime(transcript.data.thread.updatedAt)}
                 </p>
                 <h2>{transcript.data.thread.title}</h2>
               </div>
@@ -214,7 +222,7 @@ export function Assistant() {
               setSidebar(false);
             }}
           >
-            New conversation <span>＋</span>
+            New conversation <PlusIcon />
           </button>
         </div>
         <div className="history-heading">
@@ -224,7 +232,7 @@ export function Assistant() {
             aria-label="Close conversation list"
             onClick={() => setSidebar(false)}
           >
-            ×
+            <CloseIcon />
           </button>
         </div>
         <ErrorNotice message={history.error} retry={history.reload} />
@@ -247,7 +255,7 @@ export function Assistant() {
                 }}
               >
                 <span>{thread.title}</span>
-                <small>{dateTime(thread.updatedAt)} UTC</small>
+                <small>{dateTime(thread.updatedAt)}</small>
               </button>
             ))
           ) : (
@@ -262,18 +270,20 @@ export function Assistant() {
             disabled={page === 0 || history.loading}
             onClick={() => setPage((v) => v - 1)}
           >
-            ← Newer
+            <ArrowLeftIcon /> Newer
           </button>
           <button
             className="text-button"
             disabled={!history.data?.hasNext || history.loading}
             onClick={() => setPage((v) => v + 1)}
           >
-            Older →
+            Older <ArrowRightIcon />
           </button>
         </div>
         <div className="sidebar-note">
-          <span>✦</span>
+          <span>
+            <SparkleIcon />
+          </span>
           <p>
             Find a time. Ask a question.
             <br />
@@ -284,7 +294,9 @@ export function Assistant() {
       <section className="chat-panel">
         <header className="chat-heading">
           <div>
-            <span className="assistant-icon">✦</span>
+            <span className="assistant-icon">
+              <SparkleIcon />
+            </span>
             <div>
               <h2>TutorConnect assistant</h2>
               <p>Your next step, a little clearer.</p>
@@ -298,7 +310,7 @@ export function Assistant() {
               History
             </button>
             <Link className="text-link" to="/appointments">
-              My appointments ↗
+              My appointments <ArrowUpRightIcon />
             </Link>
           </div>
         </header>
@@ -320,7 +332,9 @@ export function Assistant() {
               {loading && <Loading />}
               {current && !current.messages.length && !busy && (
                 <div className="chat-welcome">
-                  <span className="welcome-star">✦</span>
+                  <span className="welcome-star">
+                    <SparkleIcon />
+                  </span>
                   <p className="eyebrow">A GOOD PLACE TO START</p>
                   <h2>
                     What’s on
@@ -343,7 +357,9 @@ export function Assistant() {
                           action("chat", s.prompt);
                         }}
                       >
-                        <span>↗</span>
+                        <span>
+                          <ArrowUpRightIcon />
+                        </span>
                         <strong>{s.title}</strong>
                         <small>{s.text}</small>
                       </button>
@@ -405,7 +421,7 @@ export function Assistant() {
                         : pending.action === "CANCEL"
                           ? "Confirm cancellation"
                           : "Confirm booking"}{" "}
-                      <span>↗</span>
+                      <ArrowUpRightIcon />
                     </button>
                     <button
                       className="secondary"
@@ -449,7 +465,7 @@ export function Assistant() {
                   disabled={disabled || !draft.trim()}
                   type="submit"
                 >
-                  ↗
+                  <ArrowUpRightIcon />
                 </button>
               </div>
               <div className="composer-caption">
