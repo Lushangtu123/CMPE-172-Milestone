@@ -12,6 +12,10 @@ import { Booking, Confirmation } from "./pages/Booking";
 import { Appointments } from "./pages/Appointments";
 import { ProviderWorkspace } from "./pages/Provider";
 import { Assistant } from "./pages/Assistant";
+// Fonts are bundled with the app (no third-party request, no render-blocking @import).
+import "@fontsource-variable/dm-sans";
+import "@fontsource/dm-serif-display/latin-400.css";
+import "@fontsource/dm-serif-display/latin-400-italic.css";
 import "./styles.css";
 
 createRoot(document.getElementById("root")!).render(

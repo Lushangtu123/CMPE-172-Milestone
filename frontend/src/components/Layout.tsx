@@ -7,18 +7,16 @@ import {
   useNavigate,
 } from "react-router-dom";
 import { useAuth } from "../lib/auth";
-import { useTheme } from "../lib/theme";
 import { ErrorNotice, localZone } from "./ui";
 import { useToast } from "./toast";
+import { ThemeMenu } from "./ThemeMenu";
 import {
   ArrowUpRightIcon,
   BriefcaseIcon,
   CalendarIcon,
   HomeIcon,
-  MoonIcon,
   SearchIcon,
   SparkleIcon,
-  SunIcon,
 } from "./icons";
 
 function NavLabel({ full, short }: { full: string; short: string }) {
@@ -32,12 +30,18 @@ function NavLabel({ full, short }: { full: string; short: string }) {
 
 export function Layout() {
   const { account, logout } = useAuth();
-  const { theme, toggle } = useTheme();
   const toast = useToast();
   const location = useLocation();
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 8);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
   useEffect(() => {
     window.scrollTo(0, 0);
     setError("");
@@ -59,7 +63,7 @@ export function Layout() {
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
-      <header className="site-header">
+      <header className={"site-header" + (scrolled ? " is-scrolled" : "")}>
         <Link
           className="brand"
           to="/"
@@ -101,19 +105,7 @@ export function Layout() {
           )}
         </nav>
         <div className="account-menu">
-          <button
-            type="button"
-            className="icon-button theme-toggle"
-            onClick={toggle}
-            aria-label={
-              theme === "dark"
-                ? "Switch to light theme"
-                : "Switch to dark theme"
-            }
-            title={theme === "dark" ? "Light theme" : "Dark theme"}
-          >
-            {theme === "dark" ? <SunIcon /> : <MoonIcon />}
-          </button>
+          <ThemeMenu />
           {account ? (
             <>
               <span className="account-name">{account.name.split(" ")[0]}</span>

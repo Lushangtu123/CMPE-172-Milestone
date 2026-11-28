@@ -37,10 +37,9 @@ export function useTheme() {
       meta.setAttribute("content", theme === "dark" ? "#111915" : "#f7f5ee");
   }, [choice, theme]);
 
-  const toggle = useCallback(() => {
-    const next: Theme = theme === "dark" ? "light" : "dark";
-    // Picking the OS theme again clears the override so the site follows the OS.
-    const value = next === system ? null : next;
+  /** "system" clears the override so the site follows the OS again. */
+  const setMode = useCallback((mode: ThemeMode) => {
+    const value = mode === "system" ? null : mode;
     try {
       if (value) localStorage.setItem(KEY, value);
       else localStorage.removeItem(KEY);
@@ -48,7 +47,9 @@ export function useTheme() {
       /* storage unavailable: the choice lasts for this page view only */
     }
     setChoice(value);
-  }, [theme, system]);
+  }, []);
 
-  return { theme, toggle };
+  return { theme, mode: (choice ?? "system") as ThemeMode, setMode };
 }
+
+export type ThemeMode = Theme | "system";

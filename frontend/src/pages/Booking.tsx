@@ -7,15 +7,18 @@ import {
   Badge,
   dateParts,
   dateTime,
+  downloadCalendarEvent,
   ErrorNotice,
   Loading,
   localZone,
+  startsIn,
   utc,
 } from "../components/ui";
 import { BookingSkeleton } from "../components/skeletons";
 import {
   ArrowLeftIcon,
   ArrowUpRightIcon,
+  CalendarIcon,
   CheckIcon,
   SparkleIcon,
 } from "../components/icons";
@@ -152,18 +155,21 @@ export function Booking() {
 export function Confirmation() {
   const { id } = useParams();
   const resource = useResource<Appointment>(`/api/customer/appointments/${id}`);
+  const appointment = resource.data;
+  const countdown =
+    appointment?.status === "BOOKED" ? startsIn(appointment.startTime) : null;
   return (
     <div className="confirmation panel">
       <ErrorNotice message={resource.error} retry={resource.reload} />
       {resource.loading && <Loading />}
-      {resource.data && (
+      {appointment && (
         <>
           <span className="success-seal" aria-hidden="true">
             <CheckIcon />
           </span>
-          <p className="eyebrow">APPOINTMENT #{resource.data.appointmentId}</p>
+          <p className="eyebrow">APPOINTMENT #{appointment.appointmentId}</p>
           <h1>
-            {resource.data.status === "BOOKED" ? (
+            {appointment.status === "BOOKED" ? (
               <>
                 You’re
                 <br />
@@ -177,20 +183,39 @@ export function Confirmation() {
               </>
             )}
           </h1>
-          <Badge>{resource.data.status}</Badge>
-          <h2>{resource.data.serviceName}</h2>
-          <p>with {resource.data.providerName}</p>
-          <p className="confirmation-time">
-            {dateTime(resource.data.startTime)}
-          </p>
+          <Badge>{appointment.status}</Badge>
+          <h2>{appointment.serviceName}</h2>
+          <p>with {appointment.providerName}</p>
+          <div className="confirmation-time">
+            <span>{dateTime(appointment.startTime)}</span>
+            {countdown && <span className="countdown">{countdown}</span>}
+          </div>
           <div className="actions">
             <Link className="button" to="/appointments" viewTransition>
               My appointments <ArrowUpRightIcon />
             </Link>
-            <Link className="secondary button" to="/assistant" viewTransition>
+            {countdown && (
+              <button
+                className="secondary"
+                onClick={() =>
+                  downloadCalendarEvent({
+                    id: appointment.appointmentId,
+                    title: `${appointment.serviceName} with ${appointment.providerName}`,
+                    start: appointment.startTime,
+                    end: appointment.endTime,
+                  })
+                }
+              >
+                <CalendarIcon /> Add to calendar
+              </button>
+            )}
+          </div>
+          <p className="confirmation-next">
+            Questions before the session?{" "}
+            <Link className="text-link" to="/assistant" viewTransition>
               Ask the assistant <SparkleIcon />
             </Link>
-          </div>
+          </p>
         </>
       )}
     </div>

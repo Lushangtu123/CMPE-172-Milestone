@@ -95,3 +95,9 @@ export const AlertIcon = () => (
     <path d="M12 7.5v5.5M12 16.5v.01" />
   </Icon>
 );
+export const MonitorIcon = () => (
+  <Icon>
+    <rect x="3" y="4.5" width="18" height="12" rx="2" />
+    <path d="M8.5 20h7M12 16.5V20" />
+  </Icon>
+);
