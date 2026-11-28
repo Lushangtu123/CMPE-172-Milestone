@@ -54,7 +54,7 @@ public final class AiBookingTools {
           String toDate,
       @ToolParam(required = false) Long serviceId,
       @ToolParam(required = false) Long providerId) {
-    state.tool();
+    state.tool("Checking open times");
     var from = LocalDate.parse(fromDate);
     var to = LocalDate.parse(toDate);
     if (to.isBefore(from) || java.time.temporal.ChronoUnit.DAYS.between(from, to) > 30)
@@ -69,7 +69,7 @@ public final class AiBookingTools {
       description =
           "List appointments belonging to the logged-in customer. Never accepts another user's ID.")
   public List<AppointmentDto> listMyAppointments() {
-    state.tool();
+    state.tool("Looking up your appointments");
     return appointments.customer(actor.id());
   }
 
@@ -78,7 +78,7 @@ public final class AiBookingTools {
           "Propose a booking using a real available slotId and matching serviceId. Produces a"
               + " server summary only. The user MUST click Confirm; this tool cannot commit.")
   public Map<String, Object> book(long slotId, long serviceId) {
-    state.tool();
+    state.tool("Preparing a booking for you to confirm");
     var slot = slots.find(slotId);
     if (slot.serviceId() != serviceId)
       throw new AppException(BAD_REQUEST, "Service does not match the selected slot.");
@@ -99,7 +99,7 @@ public final class AiBookingTools {
           "Propose cancellation of one of the logged-in customer's future booked appointments."
               + " Requires explicit confirmation in the interface before any write.")
   public Map<String, Object> cancel(long appointmentId) {
-    state.tool();
+    state.tool("Preparing a cancellation for you to confirm");
     var a = appointments.owned(actor.id(), appointmentId);
     if (!"BOOKED".equals(a.status()) || !a.startTime().isAfter(LocalDateTime.now(ZoneOffset.UTC)))
       throw new AppException(CONFLICT, "Only future booked appointments can be cancelled.");
@@ -129,7 +129,7 @@ public final class AiBookingTools {
               + " reference data. Cite their source IDs. Say you do not know if no passage supports"
               + " the answer.")
   public List<AiKnowledgeService.Passage> searchKnowledge(String question) {
-    state.tool();
+    state.tool("Checking the tutoring policies");
     return knowledge.search(question);
   }
 }

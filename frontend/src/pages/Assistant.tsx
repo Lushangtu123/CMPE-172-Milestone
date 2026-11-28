@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { api, ApiError } from "../lib/api";
+import { api, ApiError, streamChat } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useResource } from "../lib/useResource";
 import type { Conversation, HistoryPage, Transcript, Turn } from "../lib/types";
@@ -17,7 +17,13 @@ import {
   SparkleIcon,
 } from "../components/icons";
 
-function Messages({ messages }: { messages: Turn[] }) {
+function Messages({
+  messages,
+  streaming = false,
+}: {
+  messages: Turn[];
+  streaming?: boolean;
+}) {
   const toast = useToast();
   async function copy(text: string) {
     try {
@@ -30,7 +36,10 @@ function Messages({ messages }: { messages: Turn[] }) {
   return (
     <>
       {messages.map((message, index) => (
-        <article key={index} className={`message ${message.role}`}>
+        <article
+          key={index}
+          className={`message ${message.role}${streaming ? " is-streaming" : ""}`}
+        >
           <span className="message-avatar" aria-hidden="true">
             {message.role === "assistant" ? <SparkleIcon /> : "Y"}
           </span>
@@ -43,15 +52,17 @@ function Messages({ messages }: { messages: Turn[] }) {
                 <div className="message-text">
                   <RichText text={message.text} />
                 </div>
-                <div className="message-actions">
-                  <button
-                    type="button"
-                    className="text-button"
-                    onClick={() => copy(message.text)}
-                  >
-                    <CopyIcon /> Copy
-                  </button>
-                </div>
+                {!streaming && (
+                  <div className="message-actions">
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => copy(message.text)}
+                    >
+                      <CopyIcon /> Copy
+                    </button>
+                  </div>
+                )}
               </>
             ) : (
               <div className="message-text">{message.text}</div>
@@ -128,6 +139,9 @@ export function Assistant() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState("");
+  // The reply as it streams in, and the tool step the assistant is on.
+  const [streamed, setStreamed] = useState("");
+  const [activity, setActivity] = useState("");
   // The last message that failed for a retryable reason (server error, rate limit).
   const [failed, setFailed] = useState("");
   const [uncertain, setUncertain] = useState(false);
@@ -165,7 +179,7 @@ export function Assistant() {
   }, [draft, draftKey]);
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
-  }, [current?.messages.length, sending]);
+  }, [current?.messages.length, sending, streamed, activity]);
   useEffect(() => {
     if (!current?.pending) return;
     const timer = setInterval(() => setClock(Date.now()), 1000);
@@ -189,10 +203,15 @@ export function Assistant() {
             ? { token: current.pending!.token }
             : {};
       setCurrent(
-        await api<Conversation>(`/api/customer/ai/${kind}`, {
-          data,
-          timeout: 90000,
-        }),
+        kind === "chat"
+          ? await streamChat<Conversation>(text.trim(), {
+              delta: (piece) => setStreamed((so) => so + piece),
+              activity: setActivity,
+            })
+          : await api<Conversation>(`/api/customer/ai/${kind}`, {
+              data,
+              timeout: 90000,
+            }),
       );
       if (kind === "chat") setDraft("");
       if (kind === "reset") setSelected(null);
@@ -222,6 +241,8 @@ export function Assistant() {
     } finally {
       setBusy(false);
       setSending("");
+      setStreamed("");
+      setActivity("");
       inputRef.current?.focus();
     }
   }
@@ -437,12 +458,21 @@ export function Assistant() {
                   <Messages messages={[{ role: "user", text: sending }]} />
                 )}
               </div>
-              {busy && (
+              {/* Outside the live region: screen readers hear the finished reply once. */}
+              {streamed && (
+                <Messages
+                  messages={[{ role: "assistant", text: streamed }]}
+                  streaming
+                />
+              )}
+              {busy && !streamed && (
                 <div role="status" className="thinking">
                   <span className="spinner" />
-                  {sending
-                    ? "Finding a little clarity…"
-                    : "Updating your conversation…"}
+                  {activity
+                    ? `${activity}…`
+                    : sending
+                      ? "Finding a little clarity…"
+                      : "Updating your conversation…"}
                 </div>
               )}
               {pending && (

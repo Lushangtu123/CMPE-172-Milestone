@@ -3382,6 +3382,24 @@ input:-webkit-autofill:focus {
   height: 14px;
 }
 
+/* A blinking caret after the last line while a reply streams in. */
+.message.is-streaming .rich-text > :last-child::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 1.05em;
+  margin-left: 3px;
+  vertical-align: -0.15em;
+  border-radius: 1px;
+  background: var(--accent-icon);
+  animation: caret 1s steps(1) infinite;
+}
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+
 /* ---------- Dialogs: bottom sheet on phones ---------- */
 @media (max-width: 580px) {
   dialog {

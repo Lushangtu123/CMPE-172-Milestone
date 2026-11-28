@@ -5,7 +5,13 @@ import jakarta.validation.constraints.*;
 import com.example.tutorconnect.exception.AppException;
 import com.example.tutorconnect.ratelimit.AiUsageLimits;
 import com.example.tutorconnect.security.Account;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import java.io.IOException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.MediaType;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.util.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -16,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
 @Tag(name = "AI assistant", description = "Customer assistant chat and saved conversations")
 @Controller
 public class AiController {
+  private static final Logger log = LoggerFactory.getLogger(AiController.class);
   private final AiChatService chat;
   private final AiChatHistory historyStore;
   private final AiUsageLimits limits;
@@ -85,6 +92,97 @@ public class AiController {
     var s = state(session, actor);
     synchronized (s) {
       return chat.chat(actor, s, message);
+    }
+  }
+
+  /**
+   * Streams one reply as Server-Sent Events: `activity` (a tool step started), `delta` (more
+   * reply text), then `done` (the same conversation view as POST /chat) or `error` ({status,
+   * detail}). Validation, rate limits and the offline check answer before the stream opens.
+   */
+  @PostMapping(path = "/api/customer/ai/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+  @ResponseBody
+  SseEmitter chatStream(
+      @AuthenticationPrincipal Account actor,
+      HttpSession session,
+      HttpServletResponse response,
+      @RequestParam
+          @NotBlank(message = MESSAGE_RULE)
+          @Size(max = 2000, message = MESSAGE_RULE)
+          String message) {
+    if (!chat.available())
+      throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, AiChatService.OFFLINE_MESSAGE);
+    limits.chat(actor.id());
+    var s = state(session, actor);
+    // Ask proxies (nginx, Vercel) not to buffer, so text reaches the browser as it is written.
+    response.setHeader("X-Accel-Buffering", "no");
+    response.setHeader("Cache-Control", "no-cache");
+    var emitter = new SseEmitter(180_000L);
+    var events = new Events(emitter);
+    Thread.ofVirtual()
+        .name("ai-stream-", 0)
+        .start(
+            () -> {
+              synchronized (s) {
+                try {
+                  var view =
+                      chat.chatStream(
+                          actor,
+                          s,
+                          message,
+                          new AiChatService.StreamListener() {
+                            public void delta(String text) {
+                              events.send("delta", Map.of("text", text));
+                            }
+
+                            public void activity(String label) {
+                              events.send("activity", Map.of("label", label));
+                            }
+                          });
+                  events.send("done", view);
+                } catch (AppException e) {
+                  events.send(
+                      "error", Map.of("status", e.status().value(), "detail", e.getMessage()));
+                } catch (RuntimeException e) {
+                  log.warn("ai_stream_failed category={}", e.getClass().getSimpleName());
+                  events.send(
+                      "error",
+                      Map.of(
+                          "status",
+                          503,
+                          "detail",
+                          "AI is temporarily unavailable. Your appointments have not changed."));
+                } finally {
+                  events.complete();
+                }
+              }
+            });
+    return emitter;
+  }
+
+  /** Sends while the client listens; after a disconnect the reply still finishes and is saved. */
+  private static final class Events {
+    private final SseEmitter emitter;
+    private volatile boolean open = true;
+
+    Events(SseEmitter emitter) {
+      this.emitter = emitter;
+      emitter.onCompletion(() -> open = false);
+      emitter.onTimeout(() -> open = false);
+      emitter.onError(e -> open = false);
+    }
+
+    void send(String name, Object data) {
+      if (!open) return;
+      try {
+        emitter.send(SseEmitter.event().name(name).data(data, MediaType.APPLICATION_JSON));
+      } catch (IOException | IllegalStateException e) {
+        open = false;
+      }
+    }
+
+    void complete() {
+      if (open) emitter.complete();
     }
   }
 

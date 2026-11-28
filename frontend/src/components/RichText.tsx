@@ -6,11 +6,12 @@ import { Fragment, type ReactNode } from "react";
  * `code`. It only ever builds React elements from text, never HTML, so model output cannot
  * inject markup or links.
  */
+export type Item = { text: string; children: string[] };
 export type Block =
-  { kind: "p"; lines: string[] } | { kind: "ul" | "ol"; items: string[] };
+  { kind: "p"; lines: string[] } | { kind: "ul" | "ol"; items: Item[] };
 
-const BULLET = /^\s*[•\-*]\s+(.*)$/;
-const NUMBERED = /^\s*\d+[.)]\s+(.*)$/;
+const BULLET = /^(\s*)[•\-*]\s+(.*)$/;
+const NUMBERED = /^(\s*)\d+[.)]\s+(.*)$/;
 
 export function parseRichText(text: string): Block[] {
   const blocks: Block[] = [];
@@ -22,10 +23,19 @@ export function parseRichText(text: string): Block[] {
     if (!line.trim()) {
       blocks.push({ kind: "p", lines: [] }); // paragraph break
     } else if (bullet || numbered) {
-      const kind = bullet ? "ul" : "ol";
-      const item = (bullet ?? numbered)![1]!;
-      if (last && last.kind === kind) last.items.push(item);
-      else blocks.push({ kind, items: [item] });
+      const [, indent, text] = (bullet ?? numbered)!;
+      const parent =
+        last && last.kind !== "p"
+          ? last.items[last.items.length - 1]
+          : undefined;
+      // An indented bullet under a list item is one of its sub-points.
+      if (indent!.length >= 2 && parent) parent.children.push(text!);
+      else {
+        const kind = bullet ? "ul" : "ol";
+        const item = { text: text!, children: [] };
+        if (last && last.kind === kind) last.items.push(item);
+        else blocks.push({ kind, items: [item] });
+      }
     } else if (last && last.kind === "p") {
       last.lines.push(line.trim());
     } else {
@@ -46,6 +56,21 @@ export function inline(text: string): ReactNode[] {
   });
 }
 
+function ListItem({ item }: { item: Item }) {
+  return (
+    <li>
+      {inline(item.text)}
+      {item.children.length > 0 && (
+        <ul>
+          {item.children.map((child, k) => (
+            <li key={k}>{inline(child)}</li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
 export function RichText({ text }: { text: string }) {
   return (
     <div className="rich-text">
@@ -62,13 +87,13 @@ export function RichText({ text }: { text: string }) {
         ) : block.kind === "ul" ? (
           <ul key={i}>
             {block.items.map((item, j) => (
-              <li key={j}>{inline(item)}</li>
+              <ListItem key={j} item={item} />
             ))}
           </ul>
         ) : (
           <ol key={i}>
             {block.items.map((item, j) => (
-              <li key={j}>{inline(item)}</li>
+              <ListItem key={j} item={item} />
             ))}
           </ol>
         ),

@@ -25,6 +25,8 @@ public final class AiConversation {
   Long threadId;
   Pending pending;
   int toolCalls;
+  /** While a reply streams, receives a short label each time a tool runs. */
+  java.util.function.Consumer<String> activity;
 
   public AiConversation(long userId) {
     this.userId = userId;
@@ -33,6 +35,11 @@ public final class AiConversation {
   void begin() {
     pending = null;
     toolCalls = 0;
+  }
+
+  void tool(String label) {
+    tool();
+    if (activity != null) activity.accept(label);
   }
 
   void tool() {

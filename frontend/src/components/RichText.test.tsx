@@ -10,8 +10,8 @@ describe("parseRichText", () => {
       {
         kind: "ul",
         items: [
-          "Algebra with Priya, Nov 30 18:15 UTC",
-          "Physics with Priya, Dec 1 18:15 UTC",
+          { text: "Algebra with Priya, Nov 30 18:15 UTC", children: [] },
+          { text: "Physics with Priya, Dec 1 18:15 UTC", children: [] },
         ],
       },
       { kind: "p", lines: ["Want me to hold one?"] },
@@ -23,8 +23,33 @@ describe("parseRichText", () => {
       parseRichText("Steps\nfirst line\n1. Pick\n2) Confirm\n- note"),
     ).toEqual([
       { kind: "p", lines: ["Steps", "first line"] },
-      { kind: "ol", items: ["Pick", "Confirm"] },
-      { kind: "ul", items: ["note"] },
+      {
+        kind: "ol",
+        items: [
+          { text: "Pick", children: [] },
+          { text: "Confirm", children: [] },
+        ],
+      },
+      { kind: "ul", items: [{ text: "note", children: [] }] },
+    ]);
+  });
+
+  it("nests indented sub-points under their bullet", () => {
+    expect(
+      parseRichText(
+        "• **Algebra** with Priya\n  - Start: Nov 29\n  - 60 minutes\n• Physics",
+      ),
+    ).toEqual([
+      {
+        kind: "ul",
+        items: [
+          {
+            text: "**Algebra** with Priya",
+            children: ["Start: Nov 29", "60 minutes"],
+          },
+          { text: "Physics", children: [] },
+        ],
+      },
     ]);
   });
 

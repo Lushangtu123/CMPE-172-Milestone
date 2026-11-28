@@ -20,6 +20,7 @@ import org.springframework.context.annotation.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import tools.jackson.databind.JsonNode;
+import reactor.core.publisher.Flux;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -43,6 +44,76 @@ class AiWorkflowTests {
             "message=" + URLEncoder.encode(text, java.nio.charset.StandardCharsets.UTF_8));
     assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
     return json.readTree(r.body()).path("pending").path("token").asText();
+  }
+
+  record Event(String name, JsonNode data) {}
+
+  List<Event> stream(HttpTestClient b, String text) throws Exception {
+    var r =
+        b.post(
+            "/api/customer/ai/chat/stream",
+            "message=" + URLEncoder.encode(text, java.nio.charset.StandardCharsets.UTF_8));
+    assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
+    assertThat(r.headers().firstValue("Content-Type").orElse("")).startsWith("text/event-stream");
+    var events = new ArrayList<Event>();
+    for (String block : r.body().split("\n\n")) {
+      String name = null, data = null;
+      for (String line : block.split("\n")) {
+        if (line.startsWith("event:")) name = line.substring(6).trim();
+        if (line.startsWith("data:")) data = line.substring(5).trim();
+      }
+      if (name != null) events.add(new Event(name, json.readTree(data)));
+    }
+    return events;
+  }
+
+  @Test
+  void streamedReplyArrivesInPiecesAndMatchesTheSavedConversation() throws Exception {
+    var b = customer("maya.patel@example.com");
+    var events = stream(b, "show my appointments");
+    assertThat(events.get(0).name()).isEqualTo("activity");
+    assertThat(events.get(0).data().path("label").asText()).isEqualTo("Looking up your appointments");
+    var deltas = events.stream().filter(e -> e.name().equals("delta")).toList();
+    assertThat(deltas.size()).as("text arrives in several pieces").isGreaterThan(3);
+    var streamed = new StringBuilder();
+    deltas.forEach(e -> streamed.append(e.data().path("text").asText()));
+    var done = events.get(events.size() - 1);
+    assertThat(done.name()).isEqualTo("done");
+    var messages = done.data().path("messages");
+    String reply = messages.get(messages.size() - 1).path("text").asText();
+    assertThat(reply).isEqualTo(streamed.toString()).startsWith("Your appointments:");
+    var saved = json.readTree(b.get("/api/customer/ai/history").body()).path("messages");
+    assertThat(saved.get(saved.size() - 1).path("text").asText()).isEqualTo(reply);
+  }
+
+  @Test
+  void streamedBookingStillNeedsExplicitConfirmation() throws Exception {
+    var b = customer("maya.patel@example.com");
+    var events = stream(b, "book 1");
+    assertThat(events).extracting(Event::name).contains("activity").endsWith("done");
+    String token = events.get(events.size() - 1).data().path("pending").path("token").asText();
+    assertThat(token).isNotBlank();
+    assertThat(
+            jdbc.queryForObject("SELECT COUNT(*) FROM appointments WHERE slot_id=1", Integer.class))
+        .as("streaming never writes on its own")
+        .isZero();
+    assertThat(b.post("/api/customer/ai/confirm", "token=" + token).statusCode()).isEqualTo(200);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM appointments WHERE active_slot_id=1", Integer.class))
+        .isEqualTo(1);
+  }
+
+  @Test
+  void streamedToolFailureEndsWithAnErrorEvent() throws Exception {
+    var b = customer("maya.patel@example.com");
+    var events = stream(b, "cancel 999999");
+    var last = events.get(events.size() - 1);
+    assertThat(last.name()).isEqualTo("error");
+    assertThat(last.data().path("status").asInt()).isEqualTo(404);
+    assertThat(last.data().path("detail").asText()).isEqualTo("Appointment not found.");
+    var r = b.post("/api/customer/ai/chat", "message=cancel%20999999");
+    assertThat(r.statusCode()).as("same outcome as the non-streaming endpoint").isEqualTo(404);
   }
 
   @Test
@@ -415,6 +486,17 @@ class AiWorkflowTests {
       return answers.isEmpty()
           ? "I could not find a policy that answers that question."
           : String.join("\n\n", answers);
+    }
+
+    /** Like a real model: tool calls arrive whole, answer text arrives word by word. */
+    @Override
+    public Flux<ChatResponse> stream(Prompt prompt) {
+      var response = call(prompt);
+      var output = response.getResult().getOutput();
+      if (output.hasToolCalls() || output.getText() == null || output.getText().isEmpty())
+        return Flux.just(response);
+      return Flux.fromArray(output.getText().split("(?<=\\s)"))
+          .map(piece -> new ChatResponse(List.of(new Generation(new AssistantMessage(piece)))));
     }
 
     ChatResponse tool(String name, String args) {

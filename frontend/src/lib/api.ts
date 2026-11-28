@@ -85,3 +85,93 @@ export async function api<T = void>(
     clearTimeout(timer);
   }
 }
+
+/** One Server-Sent Events block ("event: x\ndata: {...}") as name and raw data. */
+export function parseEvent(block: string): { name?: string; data: string } {
+  let name: string | undefined;
+  const data: string[] = [];
+  for (const line of block.replace(/\r/g, "").split("\n")) {
+    if (line.startsWith("event:")) name = line.slice(6).trim();
+    else if (line.startsWith("data:"))
+      data.push(line.slice(5).replace(/^ /, ""));
+  }
+  return { name, data: data.join("\n") };
+}
+
+export type StreamHandlers = {
+  delta: (text: string) => void;
+  activity: (label: string) => void;
+};
+
+const INTERRUPTED =
+  "The connection was interrupted. Check your appointments before trying this action again.";
+
+/**
+ * Sends a chat message and reads the reply as it is generated. Resolves with the final
+ * conversation; rejects with the same ApiError statuses as `api()` (0 = interrupted).
+ */
+export async function streamChat<T>(
+  message: string,
+  handlers: StreamHandlers,
+  options: { signal?: AbortSignal } = {},
+): Promise<T> {
+  const headers = new Headers({
+    Accept: "text/event-stream",
+    "Content-Type": "application/x-www-form-urlencoded",
+  });
+  if (csrf) headers.set(csrf.headerName, csrf.token);
+  let response: Response;
+  try {
+    response = await fetch("/api/customer/ai/chat/stream", {
+      method: "POST",
+      headers,
+      credentials: "same-origin",
+      cache: "no-store",
+      body: new URLSearchParams({ message }),
+      signal: options.signal,
+    });
+  } catch {
+    throw new ApiError(0, INTERRUPTED);
+  }
+  if (!response.ok || !response.body) {
+    const body = await response.json().catch(() => undefined);
+    if (response.status === 401 && typeof window !== "undefined")
+      window.dispatchEvent(new Event("session-expired"));
+    throw new ApiError(
+      response.status,
+      body?.detail ||
+        body?.message ||
+        "Unable to complete this request. Please try again.",
+    );
+  }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  let result: T | undefined;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += value.replace(/\r\n/g, "\n");
+      let end: number;
+      while ((end = buffer.indexOf("\n\n")) >= 0) {
+        const { name, data } = parseEvent(buffer.slice(0, end));
+        buffer = buffer.slice(end + 2);
+        if (!name || !data) continue;
+        const payload = JSON.parse(data);
+        if (name === "delta") handlers.delta(payload.text ?? "");
+        else if (name === "activity") handlers.activity(payload.label ?? "");
+        else if (name === "done") result = payload as T;
+        else if (name === "error")
+          throw new ApiError(
+            payload.status ?? 503,
+            payload.detail ?? "Unable to complete this request.",
+          );
+      }
+    }
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(0, INTERRUPTED);
+  }
+  if (result === undefined) throw new ApiError(0, INTERRUPTED);
+  return result;
+}

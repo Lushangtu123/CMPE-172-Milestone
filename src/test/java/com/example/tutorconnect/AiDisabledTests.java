@@ -16,6 +16,9 @@ class AiDisabledTests {
     b.login("maya.patel@example.com");
     assertThat(b.get("/customer/assistant").statusCode()).isEqualTo(200);
     assertThat(b.post("/api/customer/ai/chat", "message=hello").statusCode()).isEqualTo(503);
+    assertThat(b.post("/api/customer/ai/chat/stream", "message=hello").statusCode())
+        .as("the stream is refused before it opens")
+        .isEqualTo(503);
     assertThat(b.get("/health").statusCode()).isEqualTo(200);
   }
 }

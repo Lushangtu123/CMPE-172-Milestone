@@ -18,6 +18,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.TransactionException;
+import reactor.core.publisher.Flux;
 
 @Service
 public class AiChatService {
@@ -50,7 +51,28 @@ public class AiChatService {
     return models.getIfAvailable() != null;
   }
 
+  /** Receives a streamed reply: text as it arrives, and a label when a tool step starts. */
+  public interface StreamListener {
+    void delta(String text);
+
+    void activity(String label);
+  }
+
   public Map<String, Object> chat(Account actor, AiConversation state, String message) {
+    return run(actor, state, message, null);
+  }
+
+  /**
+   * Same as {@link #chat}, but the model's text is passed to {@code listener} while it is
+   * generated. Tool calls, proposals, history and limits behave exactly as in {@link #chat}.
+   */
+  public Map<String, Object> chatStream(
+      Account actor, AiConversation state, String message, StreamListener listener) {
+    return run(actor, state, message, listener);
+  }
+
+  private Map<String, Object> run(
+      Account actor, AiConversation state, String message, StreamListener listener) {
     if (message == null || message.isBlank() || message.length() > 2000)
       throw new AppException(BAD_REQUEST, "Enter a message of 1 to 2000 characters.");
     var model = models.getIfAvailable();
@@ -80,9 +102,20 @@ public class AiChatService {
                   BAD_REQUEST, "The assistant reached its tool limit. Try a narrower request.");
             return model.call(prompt);
           }
+
+          @Override
+          public Flux<ChatResponse> stream(Prompt prompt) {
+            if (++rounds > 8)
+              return Flux.error(
+                  new AppException(
+                      BAD_REQUEST,
+                      "The assistant reached its tool limit. Try a narrower request."));
+            return model.stream(prompt);
+          }
         };
+    state.activity = listener == null ? null : listener::activity;
     try {
-      String answer =
+      var spec =
           ChatClient.builder(bounded)
               .defaultAdvisors(
                   org.springframework.ai.chat.client.advisor.ToolCallingAdvisor.builder()
@@ -127,9 +160,19 @@ Do not expose private data outside the tools' results.
                       + "\nCurrent UTC date and time: "
                       + LocalDateTime.now(ZoneOffset.UTC))
               .messages(history)
-              .tools(tools)
-              .call()
-              .content();
+              .tools(tools);
+      String answer;
+      if (listener == null) answer = spec.call().content();
+      else {
+        var text = new StringBuilder();
+        // Runs on the caller's (virtual) thread; blocking here is cheap.
+        for (String chunk : spec.stream().content().toIterable()) {
+          if (chunk == null || chunk.isEmpty()) continue;
+          text.append(chunk);
+          listener.delta(chunk);
+        }
+        answer = text.toString();
+      }
       if (answer == null || answer.isBlank())
         throw new IllegalStateException("Empty model response");
       if (answer.length() > 8000) answer = answer.substring(0, 8000);
@@ -166,6 +209,8 @@ Do not expose private data outside the tools' results.
       throw new AppException(
           SERVICE_UNAVAILABLE,
           "AI is temporarily unavailable. Your appointments have not changed.");
+    } finally {
+      state.activity = null;
     }
   }
 
