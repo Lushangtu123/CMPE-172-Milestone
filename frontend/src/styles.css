@@ -854,8 +854,32 @@ input::placeholder,
 textarea::placeholder {
   color: var(--placeholder);
 }
+/*
+ * Native select arrows are drawn by the browser flush against the right
+ * border and ignore padding. Hide them and draw a line chevron (same stroke
+ * style as the icon set) inset from the edge; dark mode swaps its color.
+ */
 select {
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2356695e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 44px;
+  background-image: var(--select-chevron);
+  background-position: right 16px center;
+  background-size: 16px 16px;
+  background-repeat: no-repeat;
+}
+:root[data-theme="dark"] select {
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b5c2b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) select {
+    --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b5c2b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+}
+select:hover {
+  border-color: var(--line-accent);
 }
 form > label:not(:first-child) {
   margin-top: 22px;
