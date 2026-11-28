@@ -7,10 +7,30 @@ import {
   useNavigate,
 } from "react-router-dom";
 import { useAuth } from "../lib/auth";
+import { useTheme } from "../lib/theme";
 import { ErrorNotice } from "./ui";
+import {
+  BriefcaseIcon,
+  CalendarIcon,
+  HomeIcon,
+  MoonIcon,
+  SearchIcon,
+  SparkleIcon,
+  SunIcon,
+} from "./icons";
+
+function NavLabel({ full, short }: { full: string; short: string }) {
+  return (
+    <>
+      <span className="nav-label">{full}</span>
+      <span className="nav-label-short">{short}</span>
+    </>
+  );
+}
 
 export function Layout() {
   const { account, logout } = useAuth();
+  const { theme, toggle } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
   const [error, setError] = useState("");
@@ -40,21 +60,49 @@ export function Layout() {
           <span className="brand-mark">t.</span>TutorConnect
           <span className="brand-dot">®</span>
         </Link>
-        <nav aria-label="Main navigation">
-          <NavLink to="/sessions">Find a session</NavLink>
+        <nav aria-label="Main navigation" className="main-nav">
+          <NavLink to="/" end className="nav-home">
+            <HomeIcon />
+            <NavLabel full="Home" short="Home" />
+          </NavLink>
+          <NavLink to="/sessions">
+            <SearchIcon />
+            <NavLabel full="Find a session" short="Sessions" />
+          </NavLink>
           {account?.role === "CUSTOMER" && (
             <>
-              <NavLink to="/appointments">My appointments</NavLink>
+              <NavLink to="/appointments">
+                <CalendarIcon />
+                <NavLabel full="My appointments" short="Appointments" />
+              </NavLink>
               <NavLink to="/assistant">
-                AI assistant <span className="tiny-star">✦</span>
+                <SparkleIcon />
+                <NavLabel full="AI assistant" short="Assistant" />
+                <span className="tiny-star" aria-hidden="true">
+                  ✦
+                </span>
               </NavLink>
             </>
           )}
           {account?.role === "PROVIDER" && (
-            <NavLink to="/provider">Tutor workspace</NavLink>
+            <NavLink to="/provider">
+              <BriefcaseIcon />
+              <NavLabel full="Tutor workspace" short="Workspace" />
+            </NavLink>
           )}
         </nav>
         <div className="account-menu">
+          <button
+            type="button"
+            className="icon-button theme-toggle"
+            onClick={toggle}
+            aria-label={
+              theme === "dark" ? "Switch to light theme" : "Switch to dark theme"
+            }
+            title={theme === "dark" ? "Light theme" : "Dark theme"}
+          >
+            {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+          </button>
           {account ? (
             <>
               <span className="account-name">{account.name.split(" ")[0]}</span>
