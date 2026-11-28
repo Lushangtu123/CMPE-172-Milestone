@@ -34,6 +34,7 @@ services:
       - tutorconnect-data:/var/lib/mysql
       - ./src/main/resources/schema-mysql.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./src/main/resources/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      - ./src/main/resources/demo-data.sql:/docker-entrypoint-initdb.d/03-demo-data.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysqladmin ping -h 127.0.0.1 -u root --silent"]
       interval: 5s
