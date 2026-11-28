@@ -1,5 +1,6 @@
 package com.example.tutorconnect.security;
 
+import com.example.tutorconnect.exception.Problems;
 import com.example.tutorconnect.exception.TooManyRequestsException;
 import com.example.tutorconnect.ratelimit.LoginThrottle;
 import jakarta.servlet.FilterChain;
@@ -96,13 +97,9 @@ public class SecurityConfig {
                     .failureHandler(
                         (req, res, ex) -> {
                           throttle.failed(req.getParameter("username"), req.getRemoteAddr());
-                          if (wantsJson(req)) {
-                            res.setStatus(401);
-                            res.setContentType("application/json");
-                            res.getWriter()
-                                .write(
-                                    "{\"status\":401,\"message\":\"Invalid email or password.\"}");
-                          } else res.sendRedirect("/login?error");
+                          if (wantsJson(req))
+                            Problems.write(req, res, 401, "Invalid email or password.");
+                          else res.sendRedirect("/login?error");
                         })
                     .permitAll())
         .logout(
@@ -116,20 +113,15 @@ public class SecurityConfig {
             e ->
                 e.authenticationEntryPoint(
                         (req, res, ex) -> {
-                          if (req.getRequestURI().startsWith("/api/") || wantsJson(req)) {
-                            res.setStatus(401);
-                            res.setContentType("application/json");
-                            res.getWriter()
-                                .write("{\"status\":401,\"message\":\"Please log in.\"}");
-                          } else res.sendRedirect("/login");
+                          if (req.getRequestURI().startsWith("/api/") || wantsJson(req))
+                            Problems.write(req, res, 401, "Please log in.");
+                          else res.sendRedirect("/login");
                         })
                     .accessDeniedHandler(
                         (req, res, ex) -> {
                           res.setStatus(403);
                           if (req.getRequestURI().startsWith("/api/") || wantsJson(req)) {
-                            res.setContentType("application/json");
-                            res.getWriter()
-                                .write("{\"status\":403,\"message\":\"Access denied.\"}");
+                            Problems.write(req, res, 403, "Access denied.");
                           } else {
                             res.setContentType("text/html;charset=UTF-8");
                             res.getWriter()
@@ -194,16 +186,15 @@ public class SecurityConfig {
           return;
         }
         response.setHeader("Retry-After", String.valueOf(wait));
-        if (wantsJson(request)) {
-          response.setStatus(429);
-          response.setContentType("application/json");
-          response
-              .getWriter()
-              .write(
-                  "{\"status\":429,\"message\":\"Too many sign-in attempts. Try again in "
-                      + TooManyRequestsException.describeWait(wait)
-                      + ".\"}");
-        } else response.sendRedirect("/login?locked");
+        if (wantsJson(request))
+          Problems.write(
+              request,
+              response,
+              429,
+              "Too many sign-in attempts. Try again in "
+                  + TooManyRequestsException.describeWait(wait)
+                  + ".");
+        else response.sendRedirect("/login?locked");
       }
     };
   }

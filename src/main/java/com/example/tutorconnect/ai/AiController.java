@@ -1,5 +1,7 @@
 package com.example.tutorconnect.ai;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.*;
 import com.example.tutorconnect.exception.AppException;
 import com.example.tutorconnect.ratelimit.AiUsageLimits;
 import com.example.tutorconnect.security.Account;
@@ -11,11 +13,13 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "AI assistant", description = "Customer assistant chat and saved conversations")
 @Controller
 public class AiController {
   private final AiChatService chat;
   private final AiChatHistory historyStore;
   private final AiUsageLimits limits;
+  private static final String MESSAGE_RULE = "Enter a message of 1 to 2000 characters.";
   private static final int HISTORY_PAGE_SIZE = 20;
 
   public AiController(AiChatService chat, AiChatHistory historyStore, AiUsageLimits limits) {
@@ -61,7 +65,7 @@ public class AiController {
 
   @GetMapping("/customer/assistant/history/{threadId}")
   String savedChat(
-      @AuthenticationPrincipal Account actor, @PathVariable long threadId, Model model) {
+      @AuthenticationPrincipal Account actor, @PathVariable @Positive long threadId, Model model) {
     model.addAttribute("transcript", historyStore.transcript(actor.id(), threadId));
     model.addAttribute("account", actor);
     model.addAttribute("currentPath", "/customer/assistant");
@@ -71,7 +75,12 @@ public class AiController {
   @PostMapping("/api/customer/ai/chat")
   @ResponseBody
   Map<String, Object> chat(
-      @AuthenticationPrincipal Account actor, HttpSession session, @RequestParam String message) {
+      @AuthenticationPrincipal Account actor,
+      HttpSession session,
+      @RequestParam
+          @NotBlank(message = MESSAGE_RULE)
+          @Size(max = 2000, message = MESSAGE_RULE)
+          String message) {
     limits.chat(actor.id());
     var s = state(session, actor);
     synchronized (s) {
@@ -82,7 +91,8 @@ public class AiController {
   @GetMapping("/api/customer/ai/conversations")
   @ResponseBody
   Map<String, Object> conversations(
-      @AuthenticationPrincipal Account actor, @RequestParam(defaultValue = "0") int page) {
+      @AuthenticationPrincipal Account actor,
+      @RequestParam(defaultValue = "0") @PositiveOrZero int page) {
     if (page < 0) throw new AppException(HttpStatus.BAD_REQUEST, "Invalid history page.");
     var threads =
         historyStore.recent(actor.id(), HISTORY_PAGE_SIZE + 1, (long) page * HISTORY_PAGE_SIZE);
@@ -98,7 +108,7 @@ public class AiController {
   @GetMapping("/api/customer/ai/conversations/{threadId}")
   @ResponseBody
   AiChatHistory.Transcript conversation(
-      @AuthenticationPrincipal Account actor, @PathVariable long threadId) {
+      @AuthenticationPrincipal Account actor, @PathVariable @Positive long threadId) {
     return historyStore.transcript(actor.id(), threadId);
   }
 
@@ -114,7 +124,7 @@ public class AiController {
   @PostMapping("/api/customer/ai/confirm")
   @ResponseBody
   Map<String, Object> confirm(
-      @AuthenticationPrincipal Account actor, HttpSession session, @RequestParam String token) {
+      @AuthenticationPrincipal Account actor, HttpSession session, @RequestParam @NotBlank String token) {
     var s = state(session, actor);
     synchronized (s) {
       return chat.confirm(actor, s, token);

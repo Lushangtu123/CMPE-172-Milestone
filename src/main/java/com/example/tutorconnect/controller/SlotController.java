@@ -1,5 +1,7 @@
 package com.example.tutorconnect.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.*;
 import com.example.tutorconnect.dto.ProviderDto;
 import com.example.tutorconnect.dto.ServiceDto;
 import com.example.tutorconnect.dto.SlotDto;
@@ -13,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import java.util.List;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "Sessions", description = "Public catalog and open session slots")
 @RestController
 public class SlotController {
   private final SlotService slots;
@@ -29,21 +32,21 @@ public class SlotController {
   }
 
   @GetMapping("/api/slots/{id}")
-  public SlotDto slot(@PathVariable long id) {
+  public SlotDto slot(@PathVariable @Positive long id) {
     return slots.find(id);
   }
 
   @GetMapping("/api/slots")
   public SlotPage slots(
-      @RequestParam(required = false) Long providerId,
-      @RequestParam(required = false) Long serviceId,
+      @RequestParam(required = false) @Positive Long providerId,
+      @RequestParam(required = false) @Positive Long serviceId,
       @RequestParam(required = false) LocalDate date,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
           Instant from,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
           Instant to,
-      @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "6") int size) {
+      @RequestParam(defaultValue = "0") @PositiveOrZero int page,
+      @RequestParam(defaultValue = "6") @Min(1) @Max(100) int size) {
     if (date != null && (from != null || to != null))
       throw new AppException(HttpStatus.BAD_REQUEST, "Use either date or from/to, not both.");
     return date != null

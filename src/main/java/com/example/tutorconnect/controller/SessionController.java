@@ -1,5 +1,6 @@
 package com.example.tutorconnect.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.example.tutorconnect.security.Account;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -8,6 +9,7 @@ import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+@Tag(name = "Session", description = "Current account and CSRF token")
 @RestController
 public class SessionController {
   public record PublicAccount(long id, String name, String email, String role) {}

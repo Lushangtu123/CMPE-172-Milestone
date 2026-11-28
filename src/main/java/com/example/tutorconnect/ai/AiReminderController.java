@@ -1,10 +1,12 @@
 package com.example.tutorconnect.ai;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.example.tutorconnect.ratelimit.AiUsageLimits;
 import com.example.tutorconnect.security.Account;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "AI assistant", description = "Tutor-only: prepare study reminders")
 @RestController
 public class AiReminderController {
   private final AiReminderService reminders;

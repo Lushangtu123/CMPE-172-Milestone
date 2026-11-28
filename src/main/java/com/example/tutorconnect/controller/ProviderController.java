@@ -1,5 +1,7 @@
 package com.example.tutorconnect.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.*;
 import com.example.tutorconnect.dto.ServiceDto;
 import com.example.tutorconnect.dto.SlotDto;
 import com.example.tutorconnect.security.Account;
@@ -11,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "Tutor availability", description = "Tutor-only: publish and remove availability")
 @RestController
 @RequestMapping("/api/provider")
 public class ProviderController {
@@ -34,22 +37,23 @@ public class ProviderController {
   @ResponseStatus(HttpStatus.CREATED)
   public Map<String, String> create(
       @AuthenticationPrincipal Account a,
-      @RequestParam long serviceId,
-      @RequestParam LocalDateTime startTime,
-      @RequestParam LocalDateTime endTime) {
+      @RequestParam @Positive long serviceId,
+      @RequestParam @NotNull LocalDateTime startTime,
+      @RequestParam @NotNull LocalDateTime endTime) {
     slots.create(a.id(), serviceId, startTime, endTime);
     return Map.of("status", "CREATED");
   }
 
   @PostMapping("/slots/{id}/remove")
-  public Map<String, String> remove(@AuthenticationPrincipal Account a, @PathVariable long id) {
+  public Map<String, String> remove(
+      @AuthenticationPrincipal Account a, @PathVariable @Positive long id) {
     slots.remove(a.id(), id);
     return Map.of("status", "REMOVED");
   }
 
   @PostMapping("/slots/{id}/remove-upcoming")
   public Map<String, String> removeUpcoming(
-      @AuthenticationPrincipal Account a, @PathVariable long id) {
+      @AuthenticationPrincipal Account a, @PathVariable @Positive long id) {
     slots.removeUpcoming(a.id(), id);
     return Map.of("status", "REMOVED");
   }

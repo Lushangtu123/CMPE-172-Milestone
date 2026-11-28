@@ -58,7 +58,9 @@ export async function api<T = void>(
         typeof window !== "undefined"
       )
         window.dispatchEvent(new Event("session-expired"));
+      // Errors are RFC 9457 problem details; `message` mirrors `detail` for older clients.
       const message =
+        body?.detail ||
         body?.message ||
         (response.status === 403
           ? "Your session or permissions changed. Refresh the page and try again."
