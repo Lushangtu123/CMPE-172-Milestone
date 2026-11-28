@@ -1,97 +1,168 @@
 import { Link, useSearchParams } from "react-router-dom";
-import type { FormEvent } from "react";
 import { useResource } from "../lib/useResource";
 import { useAuth } from "../lib/auth";
 import type { Catalog, SlotPage } from "../lib/types";
 import { dateParts, Empty, ErrorNotice, Loading } from "../components/ui";
+
+const FILTERS = ["providerId", "serviceId", "date"] as const;
+
+/** YYYY-MM-DD in UTC, `offset` days from today (the API filters by UTC day). */
+function utcDay(offset = 0) {
+  return new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+}
 
 export function Sessions() {
   const [params, setParams] = useSearchParams();
   const { account } = useAuth();
   const catalog = useResource<Catalog>("/api/catalog");
   const slots = useResource<SlotPage>("/api/slots?" + params.toString());
-  function filter(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    const next = new URLSearchParams();
-    for (const [key, value] of data) if (value) next.set(key, String(value));
-    setParams(next);
+
+  const providerId = params.get("providerId") ?? "";
+  const serviceId = params.get("serviceId") ?? "";
+  const date = params.get("date") ?? "";
+  const filtered = FILTERS.some((key) => params.get(key));
+  const today = utcDay();
+  const tomorrow = utcDay(1);
+
+  const services = (catalog.data?.services ?? []).filter(
+    (s) => !providerId || String(s.providerId) === providerId,
+  );
+  const nameCount = new Map<string, number>();
+  for (const s of services)
+    nameCount.set(s.name, (nameCount.get(s.name) ?? 0) + 1);
+
+  /** Apply filter changes immediately; any filter change returns to page one. */
+  function update(changes: Partial<Record<(typeof FILTERS)[number], string>>) {
+    const next = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    next.delete("page");
+    setParams(next, { replace: true });
+  }
+  function chooseProvider(value: string) {
+    const keepService = catalog.data?.services.some(
+      (s) =>
+        String(s.serviceId) === serviceId && String(s.providerId) === value,
+    );
+    update({ providerId: value, serviceId: keepService ? serviceId : "" });
   }
   function page(value: number) {
     const next = new URLSearchParams(params);
     next.set("page", String(value));
     setParams(next);
   }
+
   return (
     <>
       <section className="page-heading">
         <div>
-          <p className="eyebrow">A TIME TO FOCUS</p>
           <h1>
-            Find your
-            <br />
-            <em>next session.</em>
+            Find your <em>next session.</em>
           </h1>
+          <p className="intro">
+            Bring your questions. We’ll make room for the answers.
+          </p>
         </div>
-        <p className="intro">
-          Bring your questions.
-          <br />
-          We’ll make room for the answers.
-        </p>
       </section>
-      <form key={params.toString()} className="filters panel" onSubmit={filter}>
-        <div>
-          <label htmlFor="provider">Tutor</label>
-          <select
-            id="provider"
-            name="providerId"
-            defaultValue={params.get("providerId") ?? ""}
-          >
-            <option value="">All tutors</option>
-            {catalog.data?.providers.map((p) => (
-              <option key={p.providerId} value={p.providerId}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+
+      <section className="filters panel" aria-label="Filter sessions">
+        <div className="filter-row">
+          <div className="filter-field filter-tutor">
+            <label htmlFor="provider">Tutor</label>
+            <select
+              id="provider"
+              value={providerId}
+              onChange={(e) => chooseProvider(e.target.value)}
+            >
+              <option value="">All tutors</option>
+              {catalog.data?.providers.map((p) => (
+                <option key={p.providerId} value={p.providerId}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="filter-field">
+            <span className="filter-label" id="day-label">
+              Day · UTC
+            </span>
+            <div className="chip-row" role="group" aria-labelledby="day-label">
+              <button
+                type="button"
+                className="chip"
+                aria-pressed={!date}
+                onClick={() => update({ date: "" })}
+              >
+                Any day
+              </button>
+              <button
+                type="button"
+                className="chip"
+                aria-pressed={date === today}
+                onClick={() => update({ date: today })}
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                className="chip"
+                aria-pressed={date === tomorrow}
+                onClick={() => update({ date: tomorrow })}
+              >
+                Tomorrow
+              </button>
+              <input
+                type="date"
+                className={
+                  "chip-date" +
+                  (date && date !== today && date !== tomorrow
+                    ? " is-active"
+                    : "")
+                }
+                aria-label="Pick a date (UTC)"
+                value={date}
+                onChange={(e) => update({ date: e.target.value })}
+              />
+            </div>
+          </div>
         </div>
-        <div>
-          <label htmlFor="service">Subject</label>
-          <select
-            id="service"
-            name="serviceId"
-            defaultValue={params.get("serviceId") ?? ""}
+        <div className="filter-field">
+          <span className="filter-label" id="subject-label">
+            Subject
+          </span>
+          <div
+            className="chip-row"
+            role="group"
+            aria-labelledby="subject-label"
           >
-            <option value="">All subjects</option>
-            {catalog.data?.services.map((s) => (
-              <option key={s.serviceId} value={s.serviceId}>
+            <button
+              type="button"
+              className="chip"
+              aria-pressed={!serviceId}
+              onClick={() => update({ serviceId: "" })}
+            >
+              All subjects
+            </button>
+            {services.map((s) => (
+              <button
+                type="button"
+                className="chip"
+                key={s.serviceId}
+                aria-pressed={String(s.serviceId) === serviceId}
+                onClick={() => update({ serviceId: String(s.serviceId) })}
+              >
                 {s.name}
-              </option>
+                {(nameCount.get(s.name) ?? 0) > 1 && (
+                  <span className="chip-note"> · {s.providerName}</span>
+                )}
+              </button>
             ))}
-          </select>
+          </div>
         </div>
-        <div>
-          <label htmlFor="date">Date · UTC</label>
-          <input
-            id="date"
-            type="date"
-            name="date"
-            defaultValue={params.get("date") ?? ""}
-          />
-        </div>
-        <button type="submit">
-          Find sessions <span>↗</span>
-        </button>
-        {params.size > 0 && (
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => setParams({})}
-          >
-            Clear
-          </button>
-        )}
-      </form>
+      </section>
+
       <ErrorNotice message={catalog.error} retry={catalog.reload} />
       <ErrorNotice message={slots.error} retry={slots.reload} />
       <div className="section-caption">
@@ -99,23 +170,48 @@ export function Sessions() {
           Available sessions{" "}
           <span className="count">{slots.data?.total ?? "—"}</span>
         </h2>
-        <span>ALL TIMES IN UTC</span>
+        {filtered ? (
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => setParams({}, { replace: true })}
+          >
+            Clear filters
+          </button>
+        ) : (
+          <span>ALL TIMES IN UTC</span>
+        )}
       </div>
       {slots.loading ? (
         <Loading />
       ) : slots.data?.items.length ? (
         <div className="session-grid">
           {slots.data.items.map((slot) => {
-            const date = dateParts(slot.startTime);
+            const day = dateParts(slot.startTime);
+            const canBook = account?.role !== "PROVIDER";
             return (
-              <article className="session-card" key={slot.slotId}>
+              <article
+                className={"session-card" + (canBook ? " is-linked" : "")}
+                key={slot.slotId}
+              >
                 <div className="session-top">
                   <span className="subject-label">
                     {slot.durationMinutes} MIN · ONE-ON-ONE
                   </span>
                   <span className="open-dot">Available</span>
                 </div>
-                <h3>{slot.serviceName}</h3>
+                <h3>
+                  {canBook ? (
+                    <Link className="card-link" to={`/book/${slot.slotId}`}>
+                      {slot.serviceName}
+                      <span className="sr-only">
+                        , {day.weekday} {day.month} {day.day}, {day.time} UTC
+                      </span>
+                    </Link>
+                  ) : (
+                    slot.serviceName
+                  )}
+                </h3>
                 <p className="muted">{slot.description}</p>
                 <div className="tutor-line">
                   <span className="avatar">
@@ -131,21 +227,17 @@ export function Sessions() {
                 </div>
                 <div className="session-bottom">
                   <div className="date-tile">
-                    <span>{date.month}</span>
-                    <b>{date.day}</b>
+                    <span>{day.month}</span>
+                    <b>{day.day}</b>
                   </div>
                   <div className="slot-time">
-                    <strong>{date.weekday}</strong>
-                    <span>{date.time} UTC</span>
+                    <strong>{day.weekday}</strong>
+                    <span>{day.time} UTC</span>
                   </div>
-                  {account?.role !== "PROVIDER" && (
-                    <Link
-                      className="button round"
-                      to={`/book/${slot.slotId}`}
-                      aria-label={`Book ${slot.serviceName} on ${date.month} ${date.day}`}
-                    >
+                  {canBook && (
+                    <span className="round-arrow" aria-hidden="true">
                       ↗
-                    </Link>
+                    </span>
                   )}
                 </div>
               </article>
@@ -157,7 +249,7 @@ export function Sessions() {
           <Empty title="Let’s try another time.">
             <p>
               No sessions match these filters. Try another tutor, subject, or
-              date.
+              day.
             </p>
             <button className="secondary" onClick={() => setParams({})}>
               See all sessions

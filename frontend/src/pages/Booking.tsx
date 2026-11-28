@@ -3,7 +3,13 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { useResource } from "../lib/useResource";
 import type { Appointment, Slot } from "../lib/types";
-import { Badge, dateTime, ErrorNotice, Loading } from "../components/ui";
+import {
+  Badge,
+  dateParts,
+  dateTime,
+  ErrorNotice,
+  Loading,
+} from "../components/ui";
 
 export function Booking() {
   const { id } = useParams();
@@ -32,77 +38,99 @@ export function Booking() {
       setBusy(false);
     }
   }
+  const slot = resource.data;
+  const day = slot && dateParts(slot.startTime);
+  const started =
+    slot && new Date(slot.startTime + "Z").getTime() <= Date.now();
   return (
     <>
       <Link className="back-link" to="/sessions">
         ← Back to sessions
       </Link>
-      <section className="detail-layout">
-        <div>
-          <p className="eyebrow">A LITTLE TIME. A LOT OF POSSIBILITY.</p>
-          <h1>
-            Make it
-            <br />
-            <em>your session.</em>
-          </h1>
-          <p className="intro">
-            Check the details, bring your questions,
-            <br />
-            and take the next step.
-          </p>
-        </div>
-        <div className="panel detail-panel">
-          <ErrorNotice message={resource.error} retry={resource.reload} />
-          {resource.loading && <Loading />}
-          {resource.data && (
-            <>
-              <p className="eyebrow">YOUR SESSION DETAILS</p>
-              <h2>{resource.data.serviceName}</h2>
-              <dl className="details-list">
-                <div>
-                  <dt>Tutor</dt>
-                  <dd>{resource.data.providerName}</dd>
-                </div>
-                <div>
-                  <dt>Starts</dt>
-                  <dd>{dateTime(resource.data.startTime)} UTC</dd>
-                </div>
-                <div>
-                  <dt>Ends</dt>
-                  <dd>{dateTime(resource.data.endTime)} UTC</dd>
-                </div>
-                <div>
-                  <dt>Duration</dt>
-                  <dd>{resource.data.durationMinutes} minutes</dd>
-                </div>
-              </dl>
-              <ErrorNotice message={error} />
-              <p className="muted">
-                Your session is reserved when the confirmation appears.
-              </p>
-              <button
-                className="full"
-                disabled={
-                  busy ||
-                  resource.data.status !== "OPEN" ||
-                  new Date(resource.data.startTime + "Z").getTime() <=
-                    Date.now()
-                }
-                onClick={book}
-              >
-                {busy
-                  ? "Reserving your session…"
-                  : resource.data.status === "OPEN"
-                    ? "Confirm booking ↗"
-                    : "Session unavailable"}
-              </button>
-              <Link to="/sessions" className="cancel-link">
-                Choose another session
-              </Link>
-            </>
-          )}
-        </div>
-      </section>
+      <ErrorNotice message={resource.error} retry={resource.reload} />
+      {resource.loading && <Loading />}
+      {slot && day && (
+        <section className="booking-layout">
+          <div className="booking-main">
+            <p className="eyebrow">BOOK A SESSION</p>
+            <h1>{slot.serviceName}</h1>
+            {slot.description && <p className="intro">{slot.description}</p>}
+            <div className="tutor-line">
+              <span className="avatar">
+                {slot.providerName
+                  .split(" ")
+                  .map((n) => n[0])
+                  .join("")}
+              </span>
+              <div>
+                <strong>{slot.providerName}</strong>
+                <span>Your tutor</span>
+              </div>
+            </div>
+          </div>
+          <section className="good-to-know" aria-labelledby="know-title">
+            <h2 id="know-title">Good to know</h2>
+            <ul>
+              <li>
+                One-on-one with {slot.providerName.split(" ")[0]} for{" "}
+                {slot.durationMinutes} minutes.
+              </li>
+              <li>Your spot is reserved once the confirmation appears.</li>
+              <li>
+                Plans change? Cancel from My appointments any time before the
+                session starts.
+              </li>
+              <li>All times are shown in UTC.</li>
+            </ul>
+          </section>
+          <aside className="panel booking-summary" aria-label="Booking summary">
+            <p className="eyebrow">YOUR SESSION</p>
+            <div className="summary-when">
+              <div className="date-tile">
+                <span>{day.month}</span>
+                <b>{day.day}</b>
+              </div>
+              <div>
+                <strong>{day.weekday}</strong>
+                <span>{day.time} UTC</span>
+              </div>
+            </div>
+            <dl className="details-list">
+              <div>
+                <dt>Tutor</dt>
+                <dd>{slot.providerName}</dd>
+              </div>
+              <div>
+                <dt>Starts</dt>
+                <dd>{dateTime(slot.startTime)} UTC</dd>
+              </div>
+              <div>
+                <dt>Ends</dt>
+                <dd>{dateTime(slot.endTime)} UTC</dd>
+              </div>
+              <div>
+                <dt>Duration</dt>
+                <dd>{slot.durationMinutes} minutes</dd>
+              </div>
+            </dl>
+            <ErrorNotice message={error} />
+            <button
+              className="full"
+              disabled={busy || slot.status !== "OPEN" || Boolean(started)}
+              onClick={book}
+            >
+              {busy
+                ? "Reserving your session…"
+                : slot.status === "OPEN" && !started
+                  ? "Confirm booking ↗"
+                  : "Session unavailable"}
+            </button>
+            <Link to="/sessions" className="cancel-link">
+              Choose another session
+            </Link>
+          </aside>
+        </section>
+      )}
     </>
   );
 }

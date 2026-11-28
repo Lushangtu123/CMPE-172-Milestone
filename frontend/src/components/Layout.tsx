@@ -97,7 +97,9 @@ export function Layout() {
             className="icon-button theme-toggle"
             onClick={toggle}
             aria-label={
-              theme === "dark" ? "Switch to light theme" : "Switch to dark theme"
+              theme === "dark"
+                ? "Switch to light theme"
+                : "Switch to dark theme"
             }
             title={theme === "dark" ? "Light theme" : "Dark theme"}
           >

@@ -725,42 +725,106 @@ p {
   font-size: var(--text-xs);
   color: var(--muted);
 }
+/* Compact, tool-style page header: the big editorial headline is reserved for the home page. */
 .page-heading {
   display: flex;
   justify-content: space-between;
-  gap: 35px;
+  gap: 24px;
   align-items: flex-end;
-  margin: 8px 0 38px;
+  margin: 0 0 32px;
 }
 .page-heading h1 {
-  font-size: 62px;
-  margin: 0;
+  font-size: clamp(34px, 3.4vw, 46px);
+  line-height: 1.08;
+  margin: 0 0 10px;
 }
 .page-heading .eyebrow {
   margin-bottom: 18px;
 }
 .page-heading .intro {
   font-size: var(--text-base);
+  line-height: 1.6;
+  max-width: 520px;
   margin: 0;
 }
 .page-heading > .button {
   margin-bottom: 5px;
 }
 .filters {
-  display: flex;
-  align-items: flex-end;
-  gap: 18px;
-  padding: 24px;
+  display: grid;
+  gap: 20px;
+  padding: 22px 24px;
 }
-.filters > div {
-  flex: 1;
+.filter-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 260px) 1fr;
+  gap: 24px;
+  align-items: start;
+}
+.filter-row .chip-row {
+  min-height: 47px;
+}
+.filter-field {
   min-width: 0;
 }
-.filters label {
+.filters label,
+.filter-label {
+  display: block;
   font-size: var(--text-2xs);
+  font-weight: 600;
   margin-bottom: 9px;
   text-transform: uppercase;
   letter-spacing: 1.1px;
+}
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.chip {
+  min-height: 38px;
+  padding: 8px 14px;
+  gap: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--field);
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+}
+.chip:hover:not(:disabled) {
+  background: var(--tint-2);
+  border-color: var(--line-accent);
+  color: var(--ink);
+}
+.chip[aria-pressed="true"],
+.chip[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.chip-note {
+  opacity: 0.7;
+  font-weight: 400;
+}
+.chip-date {
+  width: auto;
+  min-height: 38px;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  border-color: var(--line-strong);
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+}
+.chip-date.is-active {
+  border-color: var(--primary-ink);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--primary-ink);
 }
 label {
   display: block;
@@ -824,26 +888,62 @@ form > label:not(:first-child) {
   gap: 20px;
 }
 .session-card {
+  position: relative;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  padding: 25px;
+  padding: 24px;
   display: flex;
   flex-direction: column;
   transition:
     box-shadow 0.2s,
-    border-color 0.2s;
+    border-color 0.2s,
+    transform 0.2s;
 }
-.session-card:hover {
+.session-card.is-linked:hover {
   border-color: var(--line-accent);
   box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+.card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.card-link:focus-visible {
+  outline: none;
+}
+.session-card:has(.card-link:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.round-arrow {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 22px;
+  transition:
+    transform 0.2s,
+    background 0.2s;
+}
+.session-card.is-linked:hover .round-arrow {
+  background: var(--primary-hover);
+  transform: translate(2px, -2px);
 }
 .session-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  margin-bottom: 28px;
+  margin-bottom: 18px;
 }
 .subject-label {
   font-size: var(--text-2xs);
@@ -869,13 +969,12 @@ form > label:not(:first-child) {
 .session-card h3 {
   font: 29px/1.1 var(--serif);
   letter-spacing: -0.5px;
-  margin: 0 0 13px;
-  min-height: 64px;
+  margin: 0 0 8px;
 }
 .session-card > .muted {
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   flex: 1;
-  margin-bottom: 25px;
+  margin-bottom: 20px;
 }
 .tutor-line {
   display: flex;
@@ -1911,34 +2010,14 @@ dialog .actions {
     margin: 0 24px;
     font-size: var(--text-2xs);
   }
-  .page-heading h1 {
-    font-size: 48px;
-  }
   .page-heading .intro {
     font-size: var(--text-sm);
   }
   .filters {
-    flex-wrap: wrap;
     padding: 20px;
-    gap: 15px;
-  }
-  .filters > div {
-    flex-basis: 28%;
-  }
-  .filters button[type="submit"] {
-    width: calc(50% - 8px);
-    margin-left: auto;
-    min-height: 40px;
-    font-size: var(--text-sm);
-  }
-  .filters .text-button {
-    width: calc(50% - 8px);
   }
   .session-grid {
     grid-template-columns: repeat(2, 1fr);
-  }
-  .session-card h3 {
-    min-height: 60px;
   }
   .sign-in-layout,
   .detail-layout {
@@ -2292,7 +2371,7 @@ dialog .actions {
     align-items: flex-start;
   }
   .page-heading h1 {
-    font-size: 50px;
+    font-size: 34px;
   }
   .page-heading .eyebrow {
     font-size: var(--text-2xs);
@@ -2303,28 +2382,15 @@ dialog .actions {
   }
   .filters {
     padding: 18px;
-    gap: 14px;
+    gap: 18px;
   }
-  .filters > div {
-    flex-basis: calc(50% - 7px);
-  }
-  .filters > div:last-of-type {
-    flex-basis: 100%;
-  }
-  .filters label {
-    font-size: var(--text-2xs);
+  .filter-row {
+    grid-template-columns: 1fr;
+    gap: 18px;
   }
   input,
   select {
     font-size: var(--text-sm);
-  }
-  .filters button[type="submit"] {
-    width: 100%;
-    margin: 0;
-  }
-  .filters .text-button {
-    width: 100%;
-    min-height: 30px;
   }
   .section-caption {
     margin-top: 28px;
@@ -2665,6 +2731,210 @@ dialog .actions {
 .reminder-panel > button {
   font-size: var(--text-sm);
 }
+/* ---------- Booking: session overview + sticky summary ---------- */
+.booking-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+  grid-template-areas:
+    "main summary"
+    "know summary";
+  grid-template-rows: auto 1fr;
+  column-gap: 56px;
+  align-items: start;
+}
+.booking-main {
+  grid-area: main;
+}
+.good-to-know {
+  grid-area: know;
+}
+.booking-summary {
+  grid-area: summary;
+}
+.booking-main h1 {
+  font-size: clamp(38px, 4vw, 54px);
+  line-height: 1.06;
+  margin-bottom: 14px;
+}
+.booking-main .intro {
+  font-size: var(--text-lg);
+  max-width: 560px;
+  margin-bottom: 26px;
+}
+.booking-main .tutor-line {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 28px;
+}
+.booking-main .tutor-line strong {
+  font-size: var(--text-base);
+}
+.booking-main .tutor-line div > span {
+  font-size: var(--text-xs);
+}
+.good-to-know h2 {
+  font: 600 var(--text-base) var(--sans);
+  letter-spacing: 0;
+  margin-bottom: 12px;
+}
+.good-to-know ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+.good-to-know li {
+  position: relative;
+  padding-left: 22px;
+  font-size: var(--text-base);
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+.good-to-know li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  color: var(--accent-icon);
+  font-weight: 700;
+}
+.booking-summary {
+  position: sticky;
+  top: 24px;
+  padding: 26px;
+  box-shadow: var(--shadow-sm);
+}
+.booking-summary .eyebrow {
+  margin-bottom: 16px;
+}
+.summary-when {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.summary-when strong {
+  display: block;
+  font-size: var(--text-lg);
+}
+.summary-when span:not(.date-tile span) {
+  font-size: var(--text-md);
+  color: var(--muted);
+}
+.booking-summary .details-list {
+  margin: 18px 0 20px;
+}
+.booking-summary .details-list > div {
+  flex-direction: row;
+  padding: 12px 0;
+}
+.booking-summary dd {
+  text-align: right;
+}
+@media (max-width: 800px) {
+  .booking-layout {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "main"
+      "summary"
+      "know";
+    grid-template-rows: auto;
+    row-gap: 28px;
+  }
+  .booking-main .tutor-line {
+    margin-bottom: 0;
+  }
+  .booking-summary {
+    position: static;
+  }
+}
+
+/* ---------- Appointments: countdown, calendar, empty states ---------- */
+.countdown {
+  display: inline-flex;
+  margin-top: 9px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--success-bg);
+  color: var(--success-ink);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.row-actions .small {
+  gap: 8px;
+}
+.row-actions .icon {
+  width: 16px;
+  height: 16px;
+}
+.row-actions .text-button {
+  font-size: var(--text-xs);
+}
+.empty-symbol {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--tint-2);
+  border: 1px solid var(--line-strong);
+  color: var(--accent-icon);
+  font-size: 26px;
+}
+.empty-symbol .icon {
+  width: 26px;
+  height: 26px;
+}
+.empty-actions {
+  justify-content: center;
+}
+@media (max-width: 580px) {
+  .row-actions {
+    margin-left: auto;
+    gap: 10px;
+  }
+}
+
+/* ---------- Assistant: full-bleed workspace instead of a framed card ---------- */
+.main.assistant-main {
+  max-width: none;
+  padding: 0;
+  height: calc(100dvh - var(--header-h) - var(--bottom-nav-h));
+}
+.assistant-shell {
+  border: 0;
+  border-radius: 0;
+}
+@media (min-width: 801px) {
+  /* Keep the conversation in a readable column on wide screens. */
+  .chat-scroll {
+    padding-left: max(36px, calc((100% - 820px) / 2));
+    padding-right: max(36px, calc((100% - 820px) / 2));
+  }
+  .chat-composer {
+    padding-left: max(27px, calc((100% - 860px) / 2));
+    padding-right: max(27px, calc((100% - 860px) / 2));
+  }
+}
+@media (max-width: 800px) {
+  :root {
+    --header-h: 118px;
+  }
+}
+
+/* Tabs are text buttons: no filled hover from the base button style. */
+.tab-bar button:hover:not(:disabled) {
+  background: transparent;
+  color: var(--ink);
+}
+
 /* ---------- Icons, theme toggle, navigation ---------- */
 .icon {
   display: block;

@@ -93,18 +93,13 @@ export function ProviderWorkspace() {
     <>
       <section className="page-heading">
         <div>
-          <p className="eyebrow">YOUR TUTOR WORKSPACE</p>
           <h1>
-            Make space
-            <br />
-            <em>for learning.</em>
+            Make space <em>for learning.</em>
           </h1>
+          <p className="intro">
+            Set your availability. We’ll keep your schedule together.
+          </p>
         </div>
-        <p className="intro">
-          Set your availability.
-          <br />
-          We’ll keep your schedule together.
-        </p>
       </section>
       <div className="provider-layout">
         <section className="panel availability-form">

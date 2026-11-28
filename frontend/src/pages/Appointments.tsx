@@ -8,10 +8,13 @@ import {
   ConfirmDialog,
   dateParts,
   dateTime,
+  downloadCalendarEvent,
   Empty,
   ErrorNotice,
   Loading,
+  startsIn,
 } from "../components/ui";
+import { CalendarIcon } from "../components/icons";
 
 export function AppointmentRows({
   items,
@@ -26,6 +29,8 @@ export function AppointmentRows({
     <div className="appointment-list">
       {items.map((item) => {
         const date = dateParts(item.startTime);
+        const countdown =
+          item.status === "BOOKED" ? startsIn(item.startTime) : null;
         return (
           <article className="appointment-row" key={item.appointmentId}>
             <div className="date-tile">
@@ -41,18 +46,36 @@ export function AppointmentRows({
                 {provider ? item.customerName : item.providerName}{" "}
                 <span>·</span> {dateTime(item.startTime)} UTC
               </p>
+              {countdown && <span className="countdown">{countdown}</span>}
             </div>
             <Badge>{item.status}</Badge>
-            {onCancel &&
-              item.status === "BOOKED" &&
-              new Date(item.startTime + "Z").getTime() > Date.now() && (
+            {countdown && (
+              <div className="row-actions">
                 <button
-                  className="text-button danger-text"
-                  onClick={() => onCancel(item)}
+                  className="secondary small"
+                  onClick={() =>
+                    downloadCalendarEvent({
+                      id: item.appointmentId,
+                      title: `${item.serviceName} with ${
+                        provider ? item.customerName : item.providerName
+                      }`,
+                      start: item.startTime,
+                      end: item.endTime,
+                    })
+                  }
                 >
-                  Cancel
+                  <CalendarIcon /> Add to calendar
                 </button>
-              )}
+                {onCancel && (
+                  <button
+                    className="text-button danger-text"
+                    onClick={() => onCancel(item)}
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
+            )}
           </article>
         );
       })}
@@ -87,12 +110,12 @@ export function Appointments() {
     <>
       <section className="page-heading">
         <div>
-          <p className="eyebrow">MAKE TIME FOR YOURSELF</p>
           <h1>
-            Your learning.
-            <br />
-            <em>On the calendar.</em>
+            Your learning, <em>on the calendar.</em>
           </h1>
+          <p className="intro">
+            Upcoming sessions, past visits, and anything you cancelled.
+          </p>
         </div>
         <Link className="button" to="/sessions">
           Book a session <span>↗</span>
@@ -129,6 +152,7 @@ export function Appointments() {
       ) : (
         !resource.error && (
           <Empty
+            icon={<CalendarIcon />}
             title={
               tab === "upcoming"
                 ? "A little room for something new."
@@ -137,12 +161,19 @@ export function Appointments() {
           >
             <p>
               {tab === "upcoming"
-                ? "Find your next session and put a little progress on the calendar."
+                ? "Nothing booked yet. Pick a time that suits you, or let the assistant find one."
                 : "Your completed and cancelled sessions will appear here."}
             </p>
-            <Link className="button secondary" to="/sessions">
-              Explore sessions ↗
-            </Link>
+            <div className="actions empty-actions">
+              <Link className="button" to="/sessions">
+                Explore sessions ↗
+              </Link>
+              {tab === "upcoming" && (
+                <Link className="button secondary" to="/assistant">
+                  Ask the assistant ✦
+                </Link>
+              )}
+            </div>
           </Empty>
         )
       )}
