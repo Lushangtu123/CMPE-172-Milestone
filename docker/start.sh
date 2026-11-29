@@ -2,7 +2,8 @@
 set -eu
 # Opt-in diagnostics for initial RDS allowlisting. No credentials are logged.
 if [ "${RDS_REPORT_EGRESS:-false}" = true ]; then
-  egress_ip=$(curl -4 --fail --silent --max-time 5 https://checkip.amazonaws.com | tr -d '\r\n' || true)
+  # The JRE image has no curl; a small compiled helper does the lookup over IPv4.
+  egress_ip=$(java -Djava.net.preferIPv4Stack=true -cp /app/health EgressIp || true)
   case "$egress_ip" in
     ''|*[!0-9.]*) echo 'RDS network setup: outbound IP lookup unavailable.' ;;
     *) echo "RDS network setup: outbound IPv4 is $egress_ip" ;;
