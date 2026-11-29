@@ -17,14 +17,18 @@ import org.springframework.core.retry.RetryTemplate;
 @ConditionalOnProperty(name = "ai.enabled", havingValue = "true")
 public class AiModelConfiguration {
   @Bean(destroyMethod = "close")
-  Client geminiClient(@Value("${spring.ai.google.genai.api-key:}") String key) {
+  Client geminiClient(
+      @Value("${spring.ai.google.genai.api-key:}") String key,
+      @Value("${ai.request-timeout:60s}") java.time.Duration timeout) {
     if (key.isBlank())
       throw new IllegalStateException(
           "AI_ENABLED=true requires GEMINI_API_KEY in the server environment.");
     return Client.builder()
         .apiKey(key)
         .vertexAI(false)
-        .httpOptions(HttpOptions.builder().timeout(20000).build())
+        // The SDK applies this as OkHttp's call timeout, which covers a whole streamed answer
+        // (thinking included), not just the wait for the first byte.
+        .httpOptions(HttpOptions.builder().timeout((int) timeout.toMillis()).build())
         .build();
   }
 
