@@ -19,7 +19,13 @@ import org.springframework.test.context.TestPropertySource;
 @SpringBootTest
 @TestPropertySource(
     properties = {
+      // Pin every H2 connection setting so the MySQL CI profile's driver, user and init SQL
+      // don't leak into this H2 database.
       "spring.datasource.url=jdbc:h2:mem:demo_data;MODE=MySQL;DB_CLOSE_DELAY=-1",
+      "spring.datasource.driver-class-name=org.h2.Driver",
+      "spring.datasource.username=sa",
+      "spring.datasource.password=",
+      "spring.datasource.hikari.connection-init-sql=SET TIME ZONE 'UTC'",
       "app.seed.scripts=classpath:reset.sql,classpath:seed.sql,classpath:demo-data.sql"
     })
 class DemoDataTests {
