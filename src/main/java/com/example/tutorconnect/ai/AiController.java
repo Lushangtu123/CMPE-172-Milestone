@@ -24,26 +24,25 @@ import org.springframework.web.bind.annotation.*;
 public class AiController {
   private static final Logger log = LoggerFactory.getLogger(AiController.class);
   private final AiChatService chat;
+  private final AiConversationStore store;
   private final AiChatHistory historyStore;
   private final AiUsageLimits limits;
   private static final String MESSAGE_RULE = "Enter a message of 1 to 2000 characters.";
   private static final int HISTORY_PAGE_SIZE = 20;
 
-  public AiController(AiChatService chat, AiChatHistory historyStore, AiUsageLimits limits) {
+  public AiController(
+      AiChatService chat,
+      AiChatHistory historyStore,
+      AiUsageLimits limits,
+      AiConversationStore store) {
+    this.store = store;
     this.chat = chat;
     this.historyStore = historyStore;
     this.limits = limits;
   }
 
   private AiConversation state(HttpSession session, Account actor) {
-    synchronized (session) {
-      var s = (AiConversation) session.getAttribute("aiConversation");
-      if (s == null || s.userId != actor.id()) {
-        s = new AiConversation(actor.id());
-        session.setAttribute("aiConversation", s);
-      }
-      return s;
-    }
+    return store.get(session.getId(), actor.id());
   }
 
   @GetMapping("/customer/assistant")

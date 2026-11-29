@@ -35,6 +35,8 @@ Flyway owns the schema. Migrations live in `src/main/resources/db/migration/{mys
 
 - `V1__baseline` is the full schema written as `CREATE TABLE IF NOT EXISTS`.
 - `V2__slot_listing_index` adds `idx_slots_active_start` for the public session list.
+- `V3__scheduler_locks` adds the `shedlock` table, so scheduled jobs run on one instance at a time.
+- `V4__http_sessions` adds `SPRING_SESSION` and `SPRING_SESSION_ATTRIBUTES` (Spring Session JDBC), so sign-ins survive deploys and restarts. It needs the CREATE, INDEX and REFERENCES privileges the app user already has. Expired sessions are deleted by the app every minute.
 
 **First deploy onto an existing database (created before Flyway).** Flyway sees tables without a history table, records a baseline at version 0, then runs V1 and V2. V1 only reports "table already exists" for each existing table; it changes no existing table and no row. The visible effects are a new `flyway_schema_history` table and the new index. Both need only the CREATE and INDEX privileges the app user already has. This path was tested on MySQL with an account holding exactly the grants above. All rows were preserved, and a second startup reported "Schema is up to date". Take an RDS snapshot before the first deploy anyway.
 
@@ -67,7 +69,7 @@ MySQL `TIMESTAMP` columns stop at 2038-01-19 03:14:07 UTC. The app user cannot A
 
 These statements were rehearsed on a copy of the pre-Flyway schema with seeded data. Values were identical before and after, the double-booking guard (`active_slot_id` and its unique key) was unchanged, and the app ran normally afterwards.
 
-New environments still start from the V1 baseline, so they keep `TIMESTAMP` until the same change ships as a migration. When you want them in sync, add it as `V3`. Before deploying it, grant ALTER to the app user (`GRANT ALTER ON tutorconnect.* TO 'tutorconnect'@'%';`); revoke the grant afterwards. On a database already converted by hand, V3's statements leave the columns as they are.
+New environments still start from the V1 baseline, so they keep `TIMESTAMP` until the same change ships as a migration. When you want them in sync, add it as the next free version (`V5`). Before deploying it, grant ALTER to the app user (`GRANT ALTER ON tutorconnect.* TO 'tutorconnect'@'%';`); revoke the grant afterwards. On a database already converted by hand, that migration's statements leave the columns as they are.
 
 ## Demo data
 
