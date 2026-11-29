@@ -53,6 +53,20 @@ describe("streamChat", () => {
     expect(view.messages).toHaveLength(1);
   });
 
+  it("sends the browser's time zone so replies use local time", async () => {
+    const fetch = vi.fn(async () =>
+      sse('event:done\ndata:{"messages":[]}\n\n'),
+    );
+    vi.stubGlobal("fetch", fetch);
+    await streamChat("hi", { delta: () => {}, activity: () => {} });
+    const body = (fetch.mock.calls[0] as unknown[])[1] as RequestInit;
+    const params = new URLSearchParams(body.body as URLSearchParams);
+    expect(params.get("message")).toBe("hi");
+    expect(params.get("timeZone")).toBe(
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
+    );
+  });
+
   it("turns an error event into an ApiError with its status", async () => {
     vi.stubGlobal(
       "fetch",

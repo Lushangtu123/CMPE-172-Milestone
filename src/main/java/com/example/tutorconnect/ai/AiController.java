@@ -87,11 +87,12 @@ public class AiController {
       @RequestParam
           @NotBlank(message = MESSAGE_RULE)
           @Size(max = 2000, message = MESSAGE_RULE)
-          String message) {
+          String message,
+          @RequestParam(required = false) String timeZone) {
     limits.chat(actor.id());
     var s = state(session, actor);
     synchronized (s) {
-      return chat.chat(actor, s, message);
+      return chat.chat(actor, s, message, AiChatService.zone(timeZone));
     }
   }
 
@@ -109,7 +110,8 @@ public class AiController {
       @RequestParam
           @NotBlank(message = MESSAGE_RULE)
           @Size(max = 2000, message = MESSAGE_RULE)
-          String message) {
+          String message,
+          @RequestParam(required = false) String timeZone) {
     if (!chat.available())
       throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, AiChatService.OFFLINE_MESSAGE);
     limits.chat(actor.id());
@@ -130,6 +132,7 @@ public class AiController {
                           actor,
                           s,
                           message,
+                          AiChatService.zone(timeZone),
                           new AiChatService.StreamListener() {
                             public void delta(String text) {
                               events.send("delta", Map.of("text", text));

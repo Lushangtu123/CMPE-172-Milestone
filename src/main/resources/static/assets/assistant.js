@@ -6,6 +6,7 @@
   const status = document.getElementById('agent-status');
   const send = document.getElementById('send');
   const message = document.getElementById('message');
+  const zone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } };
   const welcome = document.getElementById('assistant-welcome');
   const proposal = document.getElementById('proposal');
   const confirm = document.getElementById('confirm');
@@ -109,7 +110,7 @@
       message.readOnly = true;
       message.value = '';
       try {
-        render(await request('chat', {message: text}));
+        render(await request('chat', {message: text, timeZone: zone()}));
         saveDraft();
         if (firstExchange) document.dispatchEvent(new Event('chat-thread-saved'));
       } catch (e) {

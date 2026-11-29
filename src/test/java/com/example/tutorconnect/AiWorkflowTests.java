@@ -3,7 +3,6 @@ package com.example.tutorconnect;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.*;
-import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.*;
@@ -128,6 +127,37 @@ class AiWorkflowTests {
     assertThat(
             jdbc.queryForObject("SELECT COUNT(*) FROM appointments WHERE slot_id=1", Integer.class))
         .isZero();
+  }
+
+  @Test
+  void proposalTimesUseTheCustomersTimeZone() throws Exception {
+    var b = customer("maya.patel@example.com");
+    var r = b.post("/api/customer/ai/chat", "message=book+1&timeZone=America%2FLos_Angeles");
+    assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
+    var start =
+        jdbc.queryForObject(
+                "SELECT start_time FROM availability_slots WHERE slot_id=1",
+                java.time.LocalDateTime.class)
+            .atOffset(java.time.ZoneOffset.UTC)
+            .atZoneSameInstant(java.time.ZoneId.of("America/Los_Angeles"));
+    String time =
+        json.readTree(r.body()).path("pending").path("details").path("time").asText();
+    assertThat(time)
+        .startsWith(
+            DateTimeFormatter.ofPattern("EEE, MMM d, uuuu · HH:mm", Locale.ENGLISH).format(start))
+        .matches(".* P[SD]T")
+        .doesNotContain("UTC");
+  }
+
+  @Test
+  void unknownTimeZoneFallsBackToUtc() throws Exception {
+    var b = customer("maya.patel@example.com");
+    var r = b.post("/api/customer/ai/chat", "message=book+1&timeZone=Mars%2FOlympus");
+    assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
+    assertThat(json.readTree(r.body()).path("pending").path("details").path("time").asText())
+        .endsWith(" UTC");
+    assertThat(com.example.tutorconnect.ai.AiChatService.zone("x".repeat(65)))
+        .isEqualTo(java.time.ZoneOffset.UTC);
   }
 
   @Test
@@ -387,8 +417,6 @@ class AiWorkflowTests {
 
   static class ScriptedModel implements ChatModel {
     private final ObjectMapper json = new ObjectMapper();
-    private static final DateTimeFormatter UTC_TIME =
-        DateTimeFormatter.ofPattern("MMM d, uuuu 'at' HH:mm 'UTC'", Locale.ENGLISH);
 
     public ChatResponse call(Prompt prompt) {
       var messages = prompt.getInstructions();
@@ -464,14 +492,13 @@ class AiWorkflowTests {
       var lines = new ArrayList<String>();
       for (var appointment : appointments) {
         if (upcoming && !appointment.path("status").asText().equals("BOOKED")) continue;
-        var start = LocalDateTime.parse(appointment.path("startTime").asText());
         lines.add(
             "• "
                 + appointment.path("serviceName").asText()
                 + " with "
                 + appointment.path("providerName").asText()
                 + " on "
-                + UTC_TIME.format(start));
+                + appointment.path("time").asText());
       }
       String description = upcoming ? "upcoming appointments" : "appointments";
       return lines.isEmpty()

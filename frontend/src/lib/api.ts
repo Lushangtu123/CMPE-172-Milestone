@@ -110,6 +110,15 @@ const INTERRUPTED =
  * Sends a chat message and reads the reply as it is generated. Resolves with the final
  * conversation; rejects with the same ApiError statuses as `api()` (0 = interrupted).
  */
+/** The browser's IANA zone, so the assistant can speak in local time; the server falls back to UTC. */
+export function browserTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+}
+
 export async function streamChat<T>(
   message: string,
   handlers: StreamHandlers,
@@ -127,7 +136,7 @@ export async function streamChat<T>(
       headers,
       credentials: "same-origin",
       cache: "no-store",
-      body: new URLSearchParams({ message }),
+      body: new URLSearchParams({ message, timeZone: browserTimeZone() }),
       signal: options.signal,
     });
   } catch {
