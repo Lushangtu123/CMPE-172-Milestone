@@ -67,6 +67,17 @@ Transient lock failures receive at most three attempts, each through a separate 
 
 Explore [BookingTransaction](src/main/java/com/example/tutorconnect/service/BookingTransaction.java), [AppointmentService](src/main/java/com/example/tutorconnect/service/AppointmentService.java) and the [MySQL schema](src/main/resources/db/migration/mysql/V1__baseline.sql) (managed by Flyway; see [migrations](deploy/README.md#database-migrations)).
 
+### Open-session listings are cached; the database still decides
+
+The public list of open sessions is the most-read query, so it can be cached in Redis (`CACHE_TYPE=redis`, `REDIS_URL`; off by default). `SlotService.available` is `@Cacheable` with `sync = true`: concurrent identical requests on a cold cache run one database query and share the result. Every write that changes availability (booking, cancellation, and a tutor adding or removing a slot) has `@CacheEvict(allEntries = true)`. The caching advice wraps the transaction advice, so eviction happens only after the change has committed, and only if it succeeded. Entries expire after 30 seconds as a backstop.
+
+The cache can only make reads faster, never decide a booking. The booking transaction locks and re-checks the slot as before, so even an outdated listing ends in a `409` rather than a double booking. A [resilient wrapper](src/main/java/com/example/tutorconnect/config/ResilientCache.java) adds two guarantees:
+
+- A listing query that read the database before a booking committed cannot put its outdated page into the cache after the booking's eviction. Evictions bump a generation under a lock, and a load is stored only if no eviction happened meanwhile. This holds within one instance; with several instances sharing Redis, the TTL bounds the window.
+- If Redis fails or times out (300 ms), the cache is skipped for 30 seconds and requests go straight to MySQL. Evictions missed during the outage clear the cache before it is used again.
+
+Explore [CacheConfiguration](src/main/java/com/example/tutorconnect/config/CacheConfiguration.java), [AvailabilityCacheTests](src/test/java/com/example/tutorconnect/AvailabilityCacheTests.java) (eviction, a forced reader/booking race, concurrent bookings) and [RedisAvailabilityCacheTests](src/test/java/com/example/tutorconnect/RedisAvailabilityCacheTests.java) (a real Redis, including an outage).
+
 ### AI proposes an action; the customer authorizes it
 
 The assistant calls service-backed tools to read availability and prepare a booking or cancellation proposal. A write requires an explicit confirmation with a session-bound, single-use token that expires after five minutes. The server checks the role, ownership and current availability again, then calls the same transactional service used by ordinary bookings.
@@ -126,7 +137,7 @@ For persistent local MySQL, use this command instead of the H2 backend command, 
 docker compose up -d --build --wait
 ```
 
-Compose exposes the backend on `8080` and MySQL on `3307`. Its database volume preserves data across restarts. The original Thymeleaf frontend remains available directly on the backend. See the [deployment guide](deploy/README.md) for RDS initialization, Railway variables and Vercel routing.
+Compose exposes the backend on `8080`, MySQL on `3307` and Redis on `6379`. The open-session list is cached in Redis there (`CACHE_TYPE=none docker compose up …` turns it off). The database volume preserves data across restarts; Redis holds only the cache. The original Thymeleaf frontend remains available directly on the backend. See the [deployment guide](deploy/README.md) for RDS initialization, Railway variables and Vercel routing.
 
 ## Verification
 
@@ -163,6 +174,6 @@ Tests worth reading:
 
 ## Current scope
 
-TutorConnect is a portfolio demo developed from a CMPE 172 course project. It uses public demo accounts and a mock notification receiver; it does not send real email or offer school SSO. Authentication sessions, active AI context and pending confirmations are held in memory, so the deployment uses one backend replica. Restarting the backend signs users out and discards unconfirmed proposals; appointments and saved chat history remain in MySQL.
+TutorConnect is a portfolio demo developed from a CMPE 172 course project. It uses public demo accounts and a mock notification receiver; it does not send real email or offer school SSO. Sign-in sessions are stored in MySQL (Spring Session JDBC), so restarts and deploys keep users signed in. The assistant's open conversation and pending confirmations are held in memory, so the deployment uses one backend replica, and a restart discards unconfirmed proposals; appointments and saved chat history remain in MySQL.
 
 The [deployment guide](deploy/README.md) documents the infrastructure setup and current operational limits, including RDS network allowlisting.

@@ -15,9 +15,15 @@ services:
       DB_PASSWORD: tutorconnect-demo
       NOTIFICATION_URL: http://127.0.0.1:8080/internal/notifications
       NOTIFICATION_SERVICE_TOKEN: ${NOTIFICATION_SERVICE_TOKEN:-tutorconnect-local-notification-key}
+      # Open-session listings are cached in Redis; set CACHE_TYPE=none to turn the cache off.
+      CACHE_TYPE: ${CACHE_TYPE:-redis}
+      REDIS_URL: redis://redis:6379
     depends_on:
       db:
         condition: service_healthy
+      # The cache is optional: the app starts and serves from MySQL even if Redis is down.
+      redis:
+        condition: service_started
     restart: unless-stopped
   db:
     image: mysql:8.4
@@ -40,5 +46,16 @@ services:
       interval: 5s
       timeout: 3s
       retries: 30
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    # A cache only: no persistence, bounded memory, least-recently-used eviction.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 volumes:
   tutorconnect-data:

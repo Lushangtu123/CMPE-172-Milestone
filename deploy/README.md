@@ -94,7 +94,7 @@ The script reads the app credentials from the ignored `.env.rds`, verifies the A
 
 ## Railway backend
 
-Create an empty Railway service, connect this repository and select the `react-rds-upgrade` branch before deploying. Set the builder to Dockerfile, the healthcheck path to `/health`, the healthcheck timeout to 180 seconds, replicas to 1, and restart-on-failure retries to 3. Configure the variables from `.env.rds` using Railway's private variable editor. No database password or Gemini key belongs in git or frontend variables.
+Create an empty Railway service, connect this repository and select the `main` branch before deploying. Set the builder to Dockerfile, the healthcheck path to `/health`, the healthcheck timeout to 180 seconds, replicas to 1, and restart-on-failure retries to 3. Configure the variables from `.env.rds` using Railway's private variable editor. No database password or Gemini key belongs in git or frontend variables.
 
 Railway's current dashboard says new services cannot use the deprecated `railway.json` Config as Code format. These deployment settings are configured in the dashboard; a future IaC setup should use the current `.railway/railway.ts` workflow rather than adding a legacy JSON file.
 
@@ -106,6 +106,8 @@ Required variables:
 - generated `NOTIFICATION_SERVICE_TOKEN`
 - `AI_ENABLED=false` until a valid Gemini key is configured
 - optional `METRICS_TOKEN`: enables `GET /actuator/prometheus` with `Authorization: Bearer <token>`. Without it, the endpoint refuses every request.
+
+Optional Redis cache for the open-session list: add a Redis service in the same Railway project, then set `CACHE_TYPE=redis` and `REDIS_URL` to the Redis service's URL variable (Railway's reference syntax, for example `${{Redis.REDIS_URL}}`). `CACHE_AVAILABILITY_TTL` (default `30s`) sets how long a listing may be served. Without these variables the cache is off and every listing reads MySQL. Redis is never required: `/health` checks only the database, and if Redis fails the app falls back to MySQL.
 
 To enable AI, set `AI_ENABLED=true`, `GEMINI_API_KEY`, `GEMINI_CHAT_MODEL=gemini-3.1-flash-lite`, `GEMINI_EMBEDDING_MODEL=gemini-embedding-001` and `AI_REMINDERS_ENABLED=true`. The notification transport remains a local demo sink; it does not send real email. Railway supplies `PORT`, and the RDS profile uses secure cookies and forwarded HTTPS headers. Generate an HTTPS service domain and wait for `/health` to pass before connecting the frontend. Review Railway's remaining trial credits and enforce spending limits in the workspace settings.
 

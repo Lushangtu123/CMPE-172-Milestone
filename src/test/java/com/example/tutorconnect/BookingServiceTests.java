@@ -153,16 +153,26 @@ class BookingServiceTests {
     verify(tx, times(3)).book(1, 1, 1);
   }
 
+  /** A SlotService whose proxy lookup returns itself (no Spring proxy, so no cache). */
+  @SuppressWarnings("unchecked")
+  SlotService slotService() {
+    org.springframework.beans.factory.ObjectProvider<SlotService> self =
+        mock(org.springframework.beans.factory.ObjectProvider.class);
+    var service = new SlotService(slots, appointments, self);
+    when(self.getObject()).thenReturn(service);
+    return service;
+  }
+
   @Test
   void validatesPaginationBeforeQuery() {
-    var service = new SlotService(slots, appointments);
+    var service = slotService();
     status(() -> service.available(null, null, null, 0, 101), BAD_REQUEST);
     verifyNoInteractions(slots);
   }
 
   @Test
   void validatesProviderTimeWindow() {
-    var service = new SlotService(slots, appointments);
+    var service = slotService();
     status(() -> service.create(3, 1, start, start.minusHours(1)), BAD_REQUEST);
     verifyNoInteractions(slots);
   }
@@ -171,7 +181,7 @@ class BookingServiceTests {
   void providerCannotCreateSlotsForSomeoneElse() {
     when(slots.ownedService(3, 3)).thenReturn(null);
     status(
-        () -> new SlotService(slots, appointments).create(3, 3, start, start.plusHours(1)),
+        () -> slotService().create(3, 3, start, start.plusHours(1)),
         FORBIDDEN);
   }
 
@@ -179,7 +189,7 @@ class BookingServiceTests {
   void providerSlotMustMatchServiceDuration() {
     when(slots.ownedService(1, 3)).thenReturn(new int[] {60});
     status(
-        () -> new SlotService(slots, appointments).create(3, 1, start, start.plusMinutes(30)),
+        () -> slotService().create(3, 1, start, start.plusMinutes(30)),
         BAD_REQUEST);
   }
 }

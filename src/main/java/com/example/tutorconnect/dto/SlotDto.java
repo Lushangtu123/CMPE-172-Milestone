@@ -13,4 +13,5 @@ public record SlotDto(
     LocalDateTime startTime,
     LocalDateTime endTime,
     String status,
-    String providerBio) {}
+    String providerBio)
+    implements java.io.Serializable {}

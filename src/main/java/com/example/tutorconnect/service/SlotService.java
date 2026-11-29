@@ -1,5 +1,7 @@
 package com.example.tutorconnect.service;
 
+import static com.example.tutorconnect.config.CacheConfiguration.AVAILABLE_SLOTS;
+
 import static org.springframework.http.HttpStatus.*;
 
 import com.example.tutorconnect.dto.*;
@@ -7,6 +9,9 @@ import com.example.tutorconnect.exception.AppException;
 import com.example.tutorconnect.repository.*;
 import java.time.*;
 import java.util.List;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
@@ -14,17 +19,39 @@ import org.springframework.transaction.annotation.*;
 public class SlotService {
   private final SlotRepository slots;
   private final AppointmentRepository appointments;
+  /** This bean through its proxy, so internal calls still use the cache. */
+  private final ObjectProvider<SlotService> self;
 
-  public SlotService(SlotRepository slots, AppointmentRepository appointments) {
+  public SlotService(
+      SlotRepository slots, AppointmentRepository appointments, ObjectProvider<SlotService> self) {
     this.slots = slots;
     this.appointments = appointments;
+    this.self = self;
+  }
+
+  /** Cache key for one listing request; null filters are written as "null". */
+  public static String cacheKey(
+      Long provider, Long service, Instant from, Instant to, int page, int size) {
+    return "provider="
+        + provider
+        + "|service="
+        + service
+        + "|from="
+        + from
+        + "|to="
+        + to
+        + "|page="
+        + page
+        + "|size="
+        + size;
   }
 
   /** Filter by a UTC calendar day (server-rendered pages and AI tools). */
   public SlotPage available(Long provider, Long service, LocalDate date, int page, int size) {
+    var cached = self.getObject();
     return date == null
-        ? available(provider, service, null, null, page, size)
-        : available(
+        ? cached.available(provider, service, null, null, page, size)
+        : cached.available(
             provider,
             service,
             date.atStartOfDay().toInstant(ZoneOffset.UTC),
@@ -36,7 +63,17 @@ public class SlotService {
   /**
    * Filter by an instant range, so clients can ask for "the visitor's local day". The range is
    * half-open [from, to) and limited to 31 days.
+   *
+   * <p>Cached (see {@code CacheConfiguration}); every write that changes availability evicts the
+   * cache after it commits. {@code sync} lets one request per key query the database while
+   * concurrent identical requests wait for its result.
    */
+  @Cacheable(
+      cacheNames = AVAILABLE_SLOTS,
+      sync = true,
+      key =
+          "T(com.example.tutorconnect.service.SlotService).cacheKey(#provider, #service, #from,"
+              + " #to, #page, #size)")
   public SlotPage available(
       Long provider, Long service, Instant from, Instant to, int page, int size) {
     if (from != null && to != null && !from.isBefore(to))
@@ -89,6 +126,7 @@ public class SlotService {
     return slot;
   }
 
+  @CacheEvict(cacheNames = AVAILABLE_SLOTS, allEntries = true)
   @Transactional(isolation = Isolation.READ_COMMITTED)
   public void create(long user, long service, LocalDateTime start, LocalDateTime end) {
     if (service <= 0
@@ -108,11 +146,13 @@ public class SlotService {
     slots.create(service, start, end);
   }
 
+  @CacheEvict(cacheNames = AVAILABLE_SLOTS, allEntries = true)
   @Transactional(isolation = Isolation.READ_COMMITTED)
   public void remove(long user, long id) {
     remove(user, id, false);
   }
 
+  @CacheEvict(cacheNames = AVAILABLE_SLOTS, allEntries = true)
   @Transactional(isolation = Isolation.READ_COMMITTED)
   public void removeUpcoming(long user, long id) {
     remove(user, id, true);

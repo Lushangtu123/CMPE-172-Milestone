@@ -1,5 +1,7 @@
 package com.example.tutorconnect.service;
 
+import static com.example.tutorconnect.config.CacheConfiguration.AVAILABLE_SLOTS;
+
 import static org.springframework.http.HttpStatus.*;
 
 import com.example.tutorconnect.dto.AppointmentDto;
@@ -12,6 +14,7 @@ import java.util.List;
 import java.util.function.Supplier;
 import org.slf4j.*;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
@@ -35,6 +38,8 @@ public class AppointmentService {
     this.appointments = appointments;
   }
 
+  // Runs after the booking transaction (BookingTransaction) has committed, and only on success.
+  @CacheEvict(cacheNames = AVAILABLE_SLOTS, allEntries = true)
   @Transactional(propagation = Propagation.NOT_SUPPORTED)
   public long book(long user, long slot, long service) {
     long start = System.nanoTime();
@@ -53,6 +58,8 @@ public class AppointmentService {
     }
   }
 
+  // Runs after the booking transaction (BookingTransaction) has committed, and only on success.
+  @CacheEvict(cacheNames = AVAILABLE_SLOTS, allEntries = true)
   @Transactional(propagation = Propagation.NOT_SUPPORTED)
   public void cancel(long user, long id) {
     retry(
