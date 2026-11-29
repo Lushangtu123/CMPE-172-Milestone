@@ -2,7 +2,7 @@
 Customers can cancel their own future BOOKED appointments. Past, COMPLETED, or already CANCELLED appointments cannot be cancelled. Cancellation keeps appointment history and releases the slot for another customer. An assistant cancellation requires review of the server summary and an explicit Confirm action. This demo defines no refund or payment policy.
 
 ## policy-hours
-TutorConnect displays all appointment times in UTC. Available tutoring hours are the future slots that providers publish. Check live availability for exact dates and times; this FAQ does not promise fixed daily opening hours.
+TutorConnect stores appointment times in UTC. The web app and the assistant show times in your own time zone, taken from your browser, with the zone abbreviation (for example PST). The classic server-rendered pages and the provider dashboard show UTC and label it. Available tutoring hours are the future slots that providers publish. Check live availability for exact dates and times; this FAQ does not promise fixed daily opening hours.
 
 ## policy-services
 The demo offers Algebra Coaching for 60 minutes, Physics Problem Solving for 45 minutes, and Essay Coaching for 60 minutes. Check live availability for current providers, services and dates. A slot must match its service and duration.
